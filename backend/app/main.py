@@ -31,6 +31,7 @@ from app.models.uso_cuidare_ia import UsoCuidareIA
 from app.models.plano_pilates import PlanoPilates
 from app.models.aluno_plano_pilates import AlunoPlanoPilates
 from app.routers.usuarios import router as usuarios_router
+from app.routers.recuperacao_senha import router as recuperacao_senha_router
 from app.routers.auth import router as auth_router
 from app.routers.gestao_fiscal import router as gestao_fiscal_router
 from app.routers.configuracao_fiscal import router as configuracao_fiscal_router
@@ -88,6 +89,8 @@ ROTAS_PUBLICAS = {
     "/",
     "/health",
     "/auth/login",
+    "/auth/recuperar-senha",
+    "/auth/redefinir-senha",
     "/configuracoes/identidade",
 }
 
@@ -265,6 +268,7 @@ async def proteger_api(request: Request, call_next):
 
 app.include_router(usuarios_router)
 app.include_router(auth_router)
+app.include_router(recuperacao_senha_router)
 app.include_router(gestao_fiscal_router)
 app.include_router(configuracao_fiscal_router)
 app.include_router(pacientes_router)

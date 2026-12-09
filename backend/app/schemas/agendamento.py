@@ -7,6 +7,7 @@ from pydantic import BaseModel, ConfigDict, Field
 STATUS_AGENDAMENTO = {
     "agendado",
     "confirmado",
+    "presente",
     "em_atendimento",
     "concluido",
     "cancelado",
@@ -105,6 +106,8 @@ class AgendamentoResposta(BaseModel):
 
     motivo_cortesia: str | None
     campanha_cortesia: str | None
+
+    conta_receber_id: int | None = None
 
     valor_tabela: Decimal | None
     valor_cobrado: Decimal | None

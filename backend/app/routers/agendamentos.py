@@ -1,4 +1,5 @@
-from datetime import date, time
+from datetime import date, datetime, time
+from zoneinfo import ZoneInfo
 from decimal import Decimal, InvalidOperation
 
 from fastapi import APIRouter, Depends, HTTPException
@@ -406,6 +407,40 @@ def desfazer_aula(
     db.add(vinculo)
 
 
+def garantir_cobranca_atendimento(db: Session, agendamento: Agendamento, servico: Servico):
+    """Uma cobrança por atendimento pago individual; planos têm cobrança da matrícula."""
+    if not agendamento.ativo or agendamento.tipo_atendimento not in {"normal", "avulsa"}:
+        return None
+    if agendamento.status not in {"presente", "em_atendimento", "concluido"}:
+        return None
+    existente = db.query(ContaReceber).filter_by(agendamento_id=agendamento.id).first()
+    if existente:
+        if not existente.ativo or existente.status == "cancelado":
+            raise HTTPException(409, "Cobrança vinculada cancelada ou inativa. Regularize no financeiro antes de prosseguir.")
+        return existente
+    valor = agendamento.valor_cobrado
+    if valor is None:
+        valor = agendamento.valor_tabela
+    if valor is None or valor <= 0:
+        raise HTTPException(400, "Configure um valor positivo para o serviço antes de registrar a presença. Para atendimento gratuito, utilize cortesia ou experimental.")
+    agendamento.valor_cobrado = valor
+    hoje = datetime.now(ZoneInfo("America/Sao_Paulo")).date()
+    conta = ContaReceber(
+        paciente_id=agendamento.paciente_id,
+        agendamento_id=agendamento.id,
+        descricao=f"{servico.nome[:145]} - Agendamento #{agendamento.id}",
+        categoria="Aula avulsa" if agendamento.tipo_atendimento == "avulsa" else "Atendimento",
+        valor=valor,
+        vencimento=hoje if agendamento.status != "concluido" else agendamento.data,
+        status="pendente",
+        observacoes="Cobrança automática vinculada à agenda.",
+        ativo=True,
+    )
+    db.add(conta)
+    db.flush()
+    return conta
+
+
 @router.post(
     "",
     response_model=AgendamentoResposta,
@@ -507,7 +542,7 @@ def criar_agendamento(
         valor_cobrado = (
             Decimal(str(dados.valor_cobrado))
             if dados.valor_cobrado is not None
-            else None
+            else valor_tabela
         )
 
     agendamento = Agendamento(
@@ -548,6 +583,7 @@ def criar_agendamento(
                 db,
             )
 
+    conta = garantir_cobranca_atendimento(db, agendamento, servico)
     db.commit()
     db.refresh(agendamento)
 
@@ -560,6 +596,7 @@ def criar_agendamento(
     else:
         resposta["aluno_plano_id"] = None
 
+    resposta["conta_receber_id"] = conta.id if conta else None
     return resposta
 
 
@@ -597,14 +634,15 @@ def listar_agendamentos(
             Agendamento.status == status
         )
 
-    return (
-        consulta
-        .order_by(
-            Agendamento.data.asc(),
-            Agendamento.hora_inicio.asc(),
-        )
-        .all()
-    )
+    registros = consulta.order_by(Agendamento.data.asc(), Agendamento.hora_inicio.asc()).all()
+    contas = dict(db.query(ContaReceber.agendamento_id, ContaReceber.id).filter(
+        ContaReceber.agendamento_id.is_not(None)).all())
+    respostas = []
+    for registro in registros:
+        dados = AgendamentoResposta.model_validate(registro).model_dump()
+        dados["conta_receber_id"] = contas.get(registro.id)
+        respostas.append(dados)
+    return respostas
 
 
 @router.get(
@@ -627,7 +665,10 @@ def buscar_agendamento(
             detail="Agendamento não encontrado.",
         )
 
-    return agendamento
+    dados = AgendamentoResposta.model_validate(agendamento).model_dump()
+    conta = db.query(ContaReceber).filter_by(agendamento_id=agendamento.id).first()
+    dados["conta_receber_id"] = conta.id if conta else None
+    return dados
 
 
 @router.put(
@@ -673,6 +714,16 @@ def atualizar_agendamento(
     campos = dados.model_dump(
         exclude_unset=True
     )
+    conta_vinculada = db.query(ContaReceber).filter_by(agendamento_id=agendamento.id).first()
+    if conta_vinculada and any(
+        campo in campos and campos[campo] != getattr(agendamento, campo)
+        for campo in ("paciente_id", "servico_id", "tipo_atendimento", "data")
+    ):
+        raise HTTPException(409, "Atendimento com cobrança vinculada. Regularize o financeiro e crie um novo agendamento se necessário.")
+    if (conta_vinculada and conta_vinculada.ativo and conta_vinculada.status != "cancelado"
+        and (campos.get("ativo") is False or campos.get("status") in {"cancelado", "faltou", "agendado", "confirmado"})):
+        raise HTTPException(409, "Existe uma cobrança vinculada. Regularize o financeiro antes de cancelar ou desfazer a presença.")
+
 
     novo_paciente_id = campos.get(
         "paciente_id",
@@ -848,7 +899,7 @@ def atualizar_agendamento(
 
     elif novo_tipo_atendimento == "avulsa":
         campos["valor_tabela"] = valor_tabela
-        campos["valor_cobrado"] = valor_tabela
+        campos["valor_cobrado"] = agendamento.valor_cobrado if conta_vinculada else valor_tabela
         campos["motivo_cortesia"] = None
         campos["campanha_cortesia"] = None
 
@@ -886,56 +937,10 @@ def atualizar_agendamento(
     for campo, valor in campos.items():
         setattr(agendamento, campo, valor)
 
-    # --------------------------------------------------------
-    # INTEGRAÇÃO FINANCEIRA DA AULA AVULSA
-    # --------------------------------------------------------
-    # A cobrança nasce somente quando a aula é concluída.
-    # agendamento_id impede cobrança duplicada.
-    if (
-        novo_tipo_atendimento == "avulsa"
-        and status_anterior != "concluido"
-        and novo_status == "concluido"
-    ):
-        conta_existente = (
-            db.query(ContaReceber)
-            .filter(
-                ContaReceber.agendamento_id == agendamento.id
-            )
-            .first()
-        )
-
-        if not conta_existente:
-            valor_avulsa = (
-                agendamento.valor_cobrado
-                if agendamento.valor_cobrado is not None
-                else valor_tabela
-            )
-
-            if valor_avulsa is None or valor_avulsa <= 0:
-                raise HTTPException(
-                    status_code=400,
-                    detail=(
-                        "A aula avulsa precisa possuir "
-                        "um valor válido para gerar a cobrança."
-                    ),
-                )
-
-            conta = ContaReceber(
-                paciente_id=agendamento.paciente_id,
-                agendamento_id=agendamento.id,
-                descricao=f"Aula avulsa - Agendamento #{agendamento.id}",
-                categoria="Aula avulsa",
-                valor=valor_avulsa,
-                vencimento=agendamento.data,
-                status="pendente",
-                observacoes=(
-                    "Conta gerada automaticamente pela "
-                    "conclusão de uma aula avulsa."
-                ),
-                ativo=True,
-            )
-
-            db.add(conta)
+    # Check-in gera a cobrança; conclusão é um fallback para registros antigos.
+    conta = db.query(ContaReceber).filter_by(agendamento_id=agendamento.id).first()
+    if dados.status is not None:
+        conta = garantir_cobranca_atendimento(db, agendamento, servico) or conta
 
     if (
         novo_tipo_atendimento == "plano"
@@ -991,4 +996,5 @@ def atualizar_agendamento(
         else None
     )
 
+    resposta["conta_receber_id"] = conta.id if conta else None
     return resposta

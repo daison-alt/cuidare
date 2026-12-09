@@ -4,7 +4,10 @@ Execute na pasta backend da branch feature/nfse-portal-nacional:
 Não usa banco de produção, não envia e-mail e não emite NFS-e real.
 Não testa interface web, middleware/autenticação nem comunicação com a prefeitura.
 """
+import os
+import secrets
 import sys
+os.environ.setdefault("CUIDARE_SECRET_KEY", secrets.token_hex(32))
 from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from datetime import date, time
@@ -58,16 +61,20 @@ def main():
             db.add_all([profissional, servico]); db.commit()
             paciente = criar_paciente(PacienteCriar(nome=NOME), db, USUARIO)
             check(paciente.id is not None and paciente.nome == NOME, 'Cadastro do paciente novo')
-            ag = criar_agendamento(AgendamentoCriar(paciente_id=paciente.id, profissional_id=profissional.id, servico_id=servico.id, data=DIA, hora_inicio=time(9), hora_fim=time(10), tipo_atendimento='avulsa'), db)
+            ag = criar_agendamento(AgendamentoCriar(paciente_id=paciente.id, profissional_id=profissional.id, servico_id=servico.id, data=DIA, hora_inicio=time(9), hora_fim=time(10), tipo_atendimento='normal'), db)
             check(ag['status'] == 'agendado', 'Agendamento da sessão')
             aid = ag['id']
-            for status in ('confirmado','em_atendimento','concluido'):
-                ag = atualizar_agendamento(aid, AgendamentoAtualizar(status=status), db)
-                check(ag['status'] == status, 'Agenda: '+status)
+            ag = atualizar_agendamento(aid, AgendamentoAtualizar(status='confirmado'), db)
+            check(db.query(ContaReceber).filter_by(agendamento_id=aid).count() == 0, 'Confirmação de agenda não cobra antes da chegada')
+            ag = atualizar_agendamento(aid, AgendamentoAtualizar(status='presente'), db)
+            check(ag['status'] == 'presente', 'Presença sem concluir atendimento')
             conta = db.query(ContaReceber).filter_by(agendamento_id=aid).one()
-            check(conta.valor == D('100') and conta.status == 'pendente', 'Cobrança automática de R$ 100')
-            atualizar_agendamento(aid, AgendamentoAtualizar(status='concluido'), db)
-            check(db.query(ContaReceber).filter_by(agendamento_id=aid).count() == 1, 'Conclusão repetida não duplica cobrança')
+            from datetime import datetime
+            from zoneinfo import ZoneInfo
+            check(conta.valor == D('100') and conta.status == 'pendente' and conta.vencimento == datetime.now(ZoneInfo('America/Sao_Paulo')).date(), 'Cobrança automática no dia da chegada')
+            check(ag['conta_receber_id'] == conta.id, 'Atalho para a cobrança vinculada')
+            atualizar_agendamento(aid, AgendamentoAtualizar(status='presente'), db)
+            check(db.query(ContaReceber).filter_by(agendamento_id=aid).count() == 1, 'Presença repetida não duplica cobrança')
             pagamento = RecebimentoContaCriar(data_recebimento=DIA, pagamentos=[{'forma_pagamento':'dinheiro','valor':'50.00'},{'forma_pagamento':'pix','valor':'50.00'}])
             blocked(lambda: criar_recebimento(conta.id, pagamento, db, USUARIO), 400, 'Recebimento sem caixa aberto bloqueado')
             caixa = Caixa(saldo_inicial=D('0'), status='aberto', ativo=True)
@@ -75,6 +82,10 @@ def main():
             r = criar_recebimento(conta.id, pagamento, db, USUARIO)
             db.refresh(conta)
             check(r['valor_total'] == D('100') and r['valor_pendente'] == 0 and conta.status == 'pago', 'Quitação com R$ 50 dinheiro + R$ 50 Pix')
+            for status in ('em_atendimento', 'concluido'):
+                ag = atualizar_agendamento(aid, AgendamentoAtualizar(status=status), db)
+                check(ag['status'] == status, 'Agenda após pagamento: '+status)
+            check(db.query(ContaReceber).filter_by(agendamento_id=aid).count() == 1, 'Conclusão não duplica cobrança')
             movimentos = db.query(MovimentacaoCaixa).filter_by(caixa_id=caixa.id, tipo='entrada').all()
             check({m.forma_pagamento:m.valor for m in movimentos} == {'dinheiro':D('50'),'pix':D('50')} and len(movimentos)==2, 'Duas entradas de caixa, sem duplicar faturamento')
             blocked(lambda: criar_recebimento(conta.id, pagamento, db, USUARIO), 400, 'Pagamento duplicado bloqueado')
@@ -97,6 +108,10 @@ def main():
             check(nf.status_nfse=='Registrada no portal' and nf.chave_nfse==dados.chave_nfse, 'Registro manual SIMULADO da nota')
             check(registrar_portal(nf.id, dados, db).id==nf.id, 'Registro repetido idempotente')
             blocked(lambda: registrar_portal(nf.id, RegistroPortal(numero_nfse='999998',chave_nfse='A'*50),db),409,'Sobrescrita fiscal bloqueada')
+            for tipo, inicio, fim, motivo in [('avulsa', 11, 12, None), ('cortesia', 13, 14, 'Teste'), ('experimental', 15, 16, None)]:
+                outro = criar_agendamento(AgendamentoCriar(paciente_id=paciente.id, profissional_id=profissional.id, servico_id=servico.id, data=DIA, hora_inicio=time(inicio), hora_fim=time(fim), tipo_atendimento=tipo, motivo_cortesia=motivo), db)
+                atualizar_agendamento(outro['id'], AgendamentoAtualizar(status='presente'), db)
+                check(db.query(ContaReceber).filter_by(agendamento_id=outro['id']).count() == (1 if tipo == 'avulsa' else 0), 'Regra de cobrança na chegada: '+tipo)
             print('\nRESULTADO: teste de integração concluído; nenhuma NFS-e real foi emitida.')
     finally:
         engine.dispose()

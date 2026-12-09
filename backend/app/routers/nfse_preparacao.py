@@ -3,6 +3,8 @@
 IMPORTANTE: Nenhum endpoint neste módulo autoriza, numera, assina ou emite NFS-e.
 """
 import re
+import unicodedata
+from app.models.paciente import Paciente
 from datetime import date, datetime
 from typing import Optional
 
@@ -181,13 +183,46 @@ def exibir(db, row, empresa):
     }
 
 
+class BuscaTomador(BaseModel):
+    nome: str = Field(min_length=2, max_length=200)
+
+
+@router.post("/buscar-tomadores")
+def buscar_tomadores(busca: BuscaTomador, db: Session = Depends(get_db),
+                     usuario=Depends(exigir_permissao("gestao_fiscal.visualizar"))):
+    def normalizar(txt):
+        return "".join(c for c in unicodedata.normalize("NFD", txt.casefold().strip())
+                       if not unicodedata.combining(c))
+    inicio = normalizar(busca.nome)
+    if len(inicio) < 2:
+        return []
+    itens = []
+    for pid, nome in db.query(Paciente.id, Paciente.nome).filter(
+            Paciente.ativo.is_(True)).order_by(Paciente.nome, Paciente.id).yield_per(100):
+        if normalizar(nome).startswith(inicio):
+            itens.append({"id": pid, "nome": nome})
+            if len(itens) == 10:
+                break
+    return itens
+
+
+@router.get("/tomadores/{paciente_id}")
+def dados_tomador(paciente_id: int, db: Session = Depends(get_db),
+                  usuario=Depends(exigir_permissao("gestao_fiscal.visualizar"))):
+    p = db.get(Paciente, paciente_id)
+    if not p or not p.ativo:
+        raise HTTPException(404, "Paciente indisponível.")
+    return {"nome": p.nome, "documento": p.cpf or getattr(p, "cnpj", None) or "", "email": p.email or ""}
+
+
 @router.get("/referencias")
 def consultar_referencias(db: Session = Depends(get_db),
                            usuario=Depends(exigir_permissao("gestao_fiscal.visualizar"))):
     empresa, servicos = referencias(db)
     return {
         "empresa": empresa,
-        "servicos": [{"id": s.id, "nome": s.nome, "valor_cadastro": s.valor} for s in servicos],
+        "perfis": [{"id": p.servico_id, "inicio": p.vigencia_inicio, "fim": p.vigencia_fim, "codigo": p.ctrib_nac} for p in db.query(TributacaoServico).order_by(TributacaoServico.vigencia_inicio.desc(), TributacaoServico.id.desc())],
+        "servicos": [{"id": s.id, "nome": s.nome, "descricao": s.descricao, "valor_cadastro": s.valor} for s in servicos],
         "portal_emissor": "https://www.nfse.gov.br/EmissorNacional",
     }
 

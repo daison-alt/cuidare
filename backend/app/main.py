@@ -70,6 +70,14 @@ from app.routers.nfse_preparacao import router as nfse_preparacao_router
 
 Base.metadata.create_all(bind=engine)
 
+# SQLite: create_all não adiciona colunas a tabelas existentes.
+with engine.connect() as conn:
+    conn.exec_driver_sql("BEGIN IMMEDIATE")
+    colunas = conn.exec_driver_sql("PRAGMA table_info(tributacao_servico_versoes)")
+    if "ctrib_nac" not in {col[1] for col in colunas}:
+        conn.exec_driver_sql("ALTER TABLE tributacao_servico_versoes ADD COLUMN ctrib_nac VARCHAR(6)")
+    conn.commit()
+
 
 app = FastAPI(
     title="Cuidare API",

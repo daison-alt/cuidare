@@ -4,7 +4,7 @@ import "./TributacaoServicos.css";
 
 const inicial = {
   servico_id: "", vigencia_inicio: "2027-01-01", vigencia_fim: "",
-  nbs: "", codigo_servico_municipal: "", cst_ibs_cbs: "", cclass_trib: "",
+  ctrib_nac: "", nbs: "", codigo_servico_municipal: "", cst_ibs_cbs: "", cclass_trib: "",
   aliquota_iss: "", aliquota_ibs: "", aliquota_cbs: "", reducao_ibs_cbs: "",
   observacoes: "", validado_contador: false,
 };
@@ -38,6 +38,21 @@ export default function TributacaoServicos() {
     } catch (e) { setErro(e.message); }
   }
   useEffect(() => { carregar(); }, []);
+  async function completar(v) {
+    const codigo = window.prompt("cTribNac de " + nomeServico(v.servico_id) + " — 6 dígitos. A versão ficará pendente de revisão.");
+    if (codigo === null) return;
+    setErro(""); setSucesso("");
+    if (!/^[0-9]{6}$/.test(codigo)) return setErro("Informe seis dígitos para o cTribNac.");
+    setSalvando(true);
+    try {
+      const r = await fetch(API_URL + "/tributacao-servicos/" + v.id + "/ctrib-nac", {
+        method: "PATCH", headers: {...auth(), "Content-Type":"application/json"}, body: JSON.stringify({codigo})
+      });
+      if (!r.ok) throw new Error("Não foi possível completar o código. Atualize a página e confira a versão.");
+      await carregar();
+      setSucesso("cTribNac registrado. Revisão contábil pendente.");
+    } catch (e) { setErro(e.message); } finally { setSalvando(false); }
+  }
   function alterar(e) {
     const { name, value, type, checked } = e.target;
     setForm((a) => ({ ...a, [name]: type === "checkbox" ? checked : value }));
@@ -49,7 +64,7 @@ export default function TributacaoServicos() {
         vigencia_fim: form.vigencia_fim || null };
       for (const nome of Object.keys(dados)) {
         if (numericos.has(nome)) dados[nome] = form[nome] === "" ? null : Number(form[nome].replace(",", "."));
-        else if (["nbs", "codigo_servico_municipal", "cst_ibs_cbs", "cclass_trib", "observacoes"].includes(nome)) dados[nome] = form[nome].trim() || null;
+        else if (["ctrib_nac", "nbs", "codigo_servico_municipal", "cst_ibs_cbs", "cclass_trib", "observacoes"].includes(nome)) dados[nome] = form[nome].trim() || null;
       }
       const resposta = await fetch(`${API_URL}/tributacao-servicos`, {
         method: "POST", headers: { ...auth(), "Content-Type": "application/json" }, body: JSON.stringify(dados),
@@ -68,7 +83,7 @@ export default function TributacaoServicos() {
     <section className="tributacao-servicos">
       <div className="tributacao-aviso">
         <strong>Cadastro técnico para revisão contábil</strong>
-        <p>Não há cálculo automático do DAS, integração com NFS-e ou atualização automática de tabelas oficiais nesta versão. Não preencha alíquotas por estimativa: valide cada classificação com o contador.</p>
+        <p>O cTribNac é sugerido nos rascunhos pela vigência. Não há emissão automática nem cálculo do DAS. Não preencha alíquotas por estimativa: valide cada classificação com o contador.</p>
       </div>
       {erro && <p role="alert" className="tributacao-erro">{erro}</p>}
       {sucesso && <p role="status" className="tributacao-sucesso">{sucesso}</p>}
@@ -81,6 +96,7 @@ export default function TributacaoServicos() {
           </select></label>
           <label>Início da vigência<input type="date" required name="vigencia_inicio" value={form.vigencia_inicio} onChange={alterar}/></label>
           <label>Fim da vigência<input type="date" name="vigencia_fim" value={form.vigencia_fim} onChange={alterar}/></label>
+          <label>cTribNac (6 dígitos)<input name="ctrib_nac" value={form.ctrib_nac} onChange={alterar} inputMode="numeric" pattern="[0-9]{6}" maxLength={6} /></label>
           {campos.map(([nome, titulo]) => <label key={nome}>{titulo}
             <input name={nome} value={form[nome]} onChange={alterar} placeholder={numericos.has(nome) ? "Percentual, se aplicável" : "A confirmar com o contador"} inputMode={numericos.has(nome) ? "decimal" : "text"}/>
           </label>)}
@@ -92,8 +108,8 @@ export default function TributacaoServicos() {
       <section className="tributacao-historico">
         <h3>Histórico de classificações</h3>
         {versoes.length === 0 ? <p>Nenhuma classificação cadastrada.</p> :
-          <div className="tributacao-tabela"><table><thead><tr><th>Serviço</th><th>Vigência</th><th>NBS</th><th>CST</th><th>cClassTrib</th><th>Revisão</th></tr></thead><tbody>
-            {versoes.map((v) => <tr key={v.id}><td>{nomeServico(v.servico_id)}</td><td>{v.vigencia_inicio} até {v.vigencia_fim || "indefinido"}</td><td>{v.nbs || "—"}</td><td>{v.cst_ibs_cbs || "—"}</td><td>{v.cclass_trib || "—"}</td><td>{v.validado_contador ? "Validado" : "Pendente"}</td></tr>)}
+          <div className="tributacao-tabela"><table><thead><tr><th>Serviço</th><th>Vigência</th><th>cTribNac</th><th>NBS</th><th>CST</th><th>cClassTrib</th><th>Revisão</th></tr></thead><tbody>
+            {versoes.map((v) => <tr key={v.id}><td>{nomeServico(v.servico_id)}</td><td>{v.vigencia_inicio} até {v.vigencia_fim || "indefinido"}</td><td>{v.ctrib_nac || <button type="button" disabled={salvando} onClick={() => completar(v)}>Informar código</button>}</td><td>{v.nbs || "—"}</td><td>{v.cst_ibs_cbs || "—"}</td><td>{v.cclass_trib || "—"}</td><td>{v.validado_contador ? "Validado" : "Pendente"}</td></tr>)}
           </tbody></table></div>}
       </section>
     </section>

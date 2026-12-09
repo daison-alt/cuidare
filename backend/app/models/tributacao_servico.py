@@ -9,6 +9,7 @@ class TributacaoServico(Base):
     servico_id = Column(Integer, ForeignKey("servicos.id"), nullable=False, index=True)
     vigencia_inicio = Column(Date, nullable=False)
     vigencia_fim = Column(Date, nullable=True)
+    ctrib_nac = Column(String(6), nullable=True)
     nbs = Column(String(30), nullable=True)
     codigo_servico_municipal = Column(String(40), nullable=True)
     cst_ibs_cbs = Column(String(20), nullable=True)

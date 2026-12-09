@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { API_URL } from "./config";
 import "./NfsePreparacao.css";
 
@@ -78,11 +78,72 @@ export default function NfsePreparacao() {
 
   useEffect(() => { carregar(); }, [carregar]);
 
+  const [busca, setBusca] = useState("");
+  const [opcoes, setOpcoes] = useState([]);
+  const [avisoBusca, setAvisoBusca] = useState("");
+  const seq = useRef(0);
+  const vinculado = useRef(false);
+  function limparBusca() {
+    seq.current++;
+    setBusca(""); setOpcoes([]); setAvisoBusca("");
+    vinculado.current = false;
+  }
+  useEffect(() => {
+    if (busca.length < 2) return;
+    const id = seq.current;
+    const ctrl = new AbortController();
+    const timer = setTimeout(async () => {
+      try {
+        const lista = await api("/buscar-tomadores", {method:"POST", signal:ctrl.signal, body:JSON.stringify({nome:busca})});
+        if (!ctrl.signal.aborted && seq.current === id) setOpcoes(lista);
+      } catch {
+        if (!ctrl.signal.aborted && seq.current === id) setAvisoBusca("Busca indisponível. Preencha manualmente.");
+      }
+    }, 220);
+    return () => { clearTimeout(timer); ctrl.abort(); };
+  }, [busca]);
+  async function escolher(p) {
+    limparBusca();
+    const id = seq.current;
+    setAvisoBusca("Carregando paciente…");
+    try {
+      const dados = await api("/tomadores/" + p.id);
+      if (seq.current !== id) return;
+      vinculado.current = true;
+      setForm(a => ({...a, tomador_nome:dados.nome, tomador_documento:dados.documento, tomador_email:dados.email}));
+      setAvisoBusca("");
+    } catch {
+      if (seq.current === id) setAvisoBusca("Paciente indisponível. Confira os dados.");
+    }
+  }
   function campo(nome, valor) {
+    if (nome === "tomador_nome") {
+      const limpar = vinculado.current;
+      limparBusca();
+      setBusca(valor);
+      setForm(a => ({...a, tomador_nome:valor, ...(limpar ? {tomador_documento:"",tomador_email:""} : {})}));
+      return;
+    }
+    if (nome === "tomador_documento" || nome === "tomador_email") {
+      const ligado = vinculado.current;
+      limparBusca(); vinculado.current = ligado;
+    }
+    if (nome === "servico_id" || nome === "competencia") {
+      setForm(a => {
+        const prox = {...a, [nome]:valor};
+        const serv = servicos.find(s => String(s.id) === prox.servico_id);
+        if (nome === "servico_id") prox.descricao = serv?.descricao || "";
+        const perfil = referencias?.perfis?.find(p => String(p.id) === prox.servico_id && p.inicio <= prox.competencia && (!p.fim || p.fim >= prox.competencia));
+        prox.codigo_tributacao_nacional = perfil?.codigo || "";
+        return prox;
+      });
+      return;
+    }
     setForm((anterior) => ({ ...anterior, [nome]: valor }));
   }
 
   function novo() {
+    limparBusca();
     setEditando(null);
     setForm({ ...NOVO });
     setErro(""); setMensagem("");
@@ -90,6 +151,7 @@ export default function NfsePreparacao() {
   }
 
   function editar(item) {
+    limparBusca(); vinculado.current = true;
     setEditando(item.id);
     setForm({
       servico_id: String(item.servico_id),
@@ -158,7 +220,7 @@ export default function NfsePreparacao() {
 
   const empresa = referencias?.empresa;
   const servicos = referencias?.servicos || [];
-  const podeSalvar = !busy && servicos.length > 0;
+  const podeSalvar = !busy && avisoBusca !== "Carregando paciente…" && servicos.length > 0;
 
   return (
     <section className="nfse-preparacao" aria-label="Pré-emissão NFS-e Nacional">
@@ -191,9 +253,13 @@ export default function NfsePreparacao() {
         <label>Competência do serviço
           <input type="date" value={form.competencia} onChange={(e) => campo("competencia", e.target.value)} required />
         </label>
-        <label>Nome / razão social do tomador
+        <div><label>Nome / razão social do tomador
           <input value={form.tomador_nome} maxLength={200} onChange={(e) => campo("tomador_nome", e.target.value)} required placeholder="Nome do paciente ou empresa" />
         </label>
+          {opcoes.length > 0 && <div aria-label="Pacientes encontrados">{opcoes.map(p =>
+            <button key={p.id} style={{display:"block",width:"100%",textAlign:"left"}} type="button" onClick={() => escolher(p)}>{p.nome} · #{p.id}</button>)}</div>}
+          {avisoBusca && <small role="status">{avisoBusca}</small>}
+        </div>
         <label>CPF ou CNPJ do tomador
           <input value={form.tomador_documento} maxLength={20} onChange={(e) => campo("tomador_documento", e.target.value)} required placeholder="Somente números ou com máscara" />
         </label>

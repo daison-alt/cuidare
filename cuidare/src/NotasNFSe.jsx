@@ -18,7 +18,7 @@ function dataBR(data) {
 }
 
 function statusStyle(status) {
-  if (status === "Emitida") {
+  if (status === "Emitida" || status === "Registrada no portal") {
     return {
       background: "#d1e7dd",
       color: "#0f5132",
@@ -39,6 +39,9 @@ function statusStyle(status) {
 }
 
 export default function NotasNFSe({ onVoltar }) {
+  const [selecionada, selecionar] = useState(null);
+  const [salvando, setSalvando] = useState(false);
+  const [erroRegistro, setErroRegistro] = useState("");
   const [notas, setNotas] = useState([]);
   const [carregando, setCarregando] = useState(true);
   const [mensagem, setMensagem] = useMensagem();
@@ -65,34 +68,32 @@ export default function NotasNFSe({ onVoltar }) {
     carregarNotas();
   }, [carregarNotas]);
 
-  async function emitirNFSe(id) {
+  async function registrar(event) {
+    event.preventDefault();
+    const campos = new FormData(event.currentTarget);
+    setSalvando(true);
+    setErroRegistro("");
     try {
-      setMensagem(`Emitindo NFS-e do recibo #${id}...`);
-
-      const response = await fetch(
-        `${API_URL}/recibos/${id}/emitir-nfse`,
-        {
-          method: "POST",
-        }
-      );
-
-      const data = await response.json();
-
-      if (!response.ok) {
-        throw new Error(data?.detail || "Erro ao emitir NFS-e.");
-      }
-
-      setMensagem(
-        `NFS-e emitida com sucesso: ${data.numero_nfse}`
-      );
-
-      await carregarNotas();
+      const response = await fetch(`${API_URL}/recibos/${selecionada}/registro-portal`, {
+        method: "PUT",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          numero_nfse: campos.get("numero").trim(),
+          chave_nfse: campos.get("chave").trim().toUpperCase(),
+        }),
+      });
+      const dados = await response.json();
+      if (!response.ok) throw new Error(typeof dados.detail === "string"
+        ? dados.detail : "Confira o número e a chave da NFS-e.");
+      setNotas(lista => lista.map(nota => nota.id === dados.id ? dados : nota));
+      selecionar(null);
+      setMensagem("NFS-e do Portal Nacional registrada no Cuidare.");
     } catch (error) {
-      console.error(error);
-      setMensagem(`Erro ao emitir NFS-e: ${error.message || "Falha desconhecida."}`);
+      setErroRegistro(error.message || "Falha ao registrar. Tente novamente.");
+    } finally {
+      setSalvando(false);
     }
   }
-
   return (
     <div
       style={{
@@ -117,7 +118,8 @@ export default function NotasNFSe({ onVoltar }) {
               color: "#6c757d",
             }}
           >
-            Controle das notas fiscais de serviço eletrônico.
+            Confira os dados do recebimento, emita a nota pelo gov.br e volte para registrar o número e a chave.
+            {" "}<a href="https://www.nfse.gov.br/EmissorNacional/" target="_blank" rel="noopener noreferrer">Abrir Portal Nacional ↗</a>
           </p>
         </div>
 
@@ -190,7 +192,7 @@ export default function NotasNFSe({ onVoltar }) {
                   <th style={{ padding: "14px" }}>Paciente</th>
                   <th style={{ padding: "14px" }}>Serviço</th>
                   <th style={{ padding: "14px" }}>Valor</th>
-                  <th style={{ padding: "14px" }}>Emissão</th>
+                  <th style={{ padding: "14px" }}>Preparo</th>
                   <th style={{ padding: "14px" }}>Status</th>
                   <th style={{ padding: "14px" }}>Ação</th>
                 </tr>
@@ -205,7 +207,7 @@ export default function NotasNFSe({ onVoltar }) {
                     }}
                   >
                     <td style={{ padding: "14px", fontWeight: 700 }}>
-                      {nota.numero_nfse || `Pendente #${nota.id}`}
+                      {nota.numero_nfse || `Preparo #${nota.id}`}
                     </td>
 
                     <td style={{ padding: "14px" }}>
@@ -217,7 +219,7 @@ export default function NotasNFSe({ onVoltar }) {
                           color: "#6c757d",
                         }}
                       >
-                        CPF: {nota.paciente_cpf}
+                        CPF: {nota.paciente_cpf || 'Não informado'}
                       </div>
                     </td>
 
@@ -247,41 +249,27 @@ export default function NotasNFSe({ onVoltar }) {
                     </td>
 
                     <td style={{ padding: "14px" }}>
-                      {nota.status_nfse !== "Emitida" ? (
-                        <button
-                          onClick={() => emitirNFSe(nota.id)}
-                          style={{
-                            padding: "8px 14px",
-                            border: "none",
-                            borderRadius: "7px",
-                            background: "#198754",
-                            color: "#fff",
-                            cursor: "pointer",
-                            fontWeight: 600,
-                          }}
-                        >
-                          Emitir NFS-e
-                        </button>
-                      ) : (
-                        <button
-                          onClick={() =>
-                            window.open(
-                              nota.url_pdf_nfse,
-                              "_blank"
-                            )
-                          }
-                          style={{
-                            padding: "8px 14px",
-                            border: "none",
-                            borderRadius: "7px",
-                            background: "#0d6efd",
-                            color: "#fff",
-                            cursor: "pointer",
-                            fontWeight: 600,
-                          }}
-                        >
-                          Ver PDF
-                        </button>
+                      {nota.chave_nfse ? (
+                        <span style={{ overflowWrap: "anywhere" }}>{nota.chave_nfse}</span>
+                      ) : ["Pendente", "Erro", "Simulação antiga"].includes(nota.status_nfse) && (
+                        selecionada === nota.id ? (
+                          <form onSubmit={registrar} style={{ display: "grid", gap: 8 }}>
+                            <label>Número da NFS-e
+                              <input name="numero" inputMode="numeric" pattern="[0-9]{1,20}" required />
+                            </label>
+                            <label>Chave de acesso do portal
+                              <input name="chave" pattern="[a-zA-Z0-9]{50}" minLength={50} maxLength={50}
+                                title="Cole os 50 caracteres da chave de acesso." required />
+                            </label>
+                            {erroRegistro && <span role="alert">{erroRegistro}</span>}
+                            <button disabled={salvando}>{salvando ? "Salvando…" : "Salvar registro"}</button>
+                            <button type="button" disabled={salvando} onClick={() => selecionar(null)}>Voltar</button>
+                          </form>
+                        ) : (
+                          <button disabled={salvando} onClick={() => { setErroRegistro(""); selecionar(nota.id); }}>
+                            Registrar nota já emitida
+                          </button>
+                        )
                       )}
                     </td>
                   </tr>

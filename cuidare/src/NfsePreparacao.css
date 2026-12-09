@@ -1,0 +1,25 @@
+.nfse-preparacao{margin:20px 0 26px;padding:22px;border:1px solid #dbe5de;border-radius:14px;background:#fff;font-family:inherit;color:#193b30}
+.nfsep-topo{display:flex;gap:14px;align-items:flex-start;justify-content:space-between;flex-wrap:wrap}
+.nfsep-eyebrow{font-size:11px;font-weight:750;letter-spacing:.07em;color:#8d723c}
+.nfsep-topo h3{margin:5px 0 4px;font-size:22px;color:#0e4334}.nfsep-topo p{margin:0 0 12px;max-width:770px;color:#54665d;font-size:14px}
+.nfsep-portal{display:inline-block;text-decoration:none;border:1px solid #0e4334;color:#0e4334;border-radius:8px;padding:10px 14px;font-weight:700;font-size:13px}
+.nfsep-aviso{padding:12px 14px;background:#fff8e7;border:1px solid #e9d5a3;border-radius:9px;color:#5a451e;font-size:13px;margin:12px 0}
+.nfsep-empresa{padding:11px 13px;background:#f3f8f5;border-radius:8px;margin:12px 0;color:#305345;font-size:13px;line-height:1.6}
+.nfsep-subtitulo{display:flex;justify-content:space-between;align-items:center;gap:12px;margin-top:22px;margin-bottom:12px}
+.nfsep-subtitulo h4{margin:0;font-size:17px}.nfsep-link{padding:3px 0;border:0;background:none;color:#0e4334;text-decoration:underline;cursor:pointer;font-weight:600}
+.nfsep-form{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px;padding:16px;border-radius:10px;background:#f8faf8;border:1px solid #e0e9e2}
+.nfsep-form label{font-size:13px;font-weight:650;color:#254738;display:flex;flex-direction:column;gap:6px}
+.nfsep-form input,.nfsep-form select,.nfsep-form textarea{box-sizing:border-box;width:100%;padding:10px 11px;border:1px solid #becdc3;border-radius:7px;font:inherit;font-size:14px;color:#25392e;background:white}
+.nfsep-form textarea{resize:vertical}.nfsep-form small{font-size:11px;color:#61736b;font-weight:400}
+.nfsep-largo,.nfsep-botoes{grid-column:1/-1}.nfsep-botoes{display:flex;flex-wrap:wrap;gap:10px}
+.nfsep-botoes button,.nfsep-acoes button{padding:9px 13px;border-radius:8px;font-size:13px;font-weight:700;cursor:pointer}
+.nfsep-salvar{background:#0e4334;border:1px solid #0e4334;color:#fff}.nfsep-secundario{background:#fff;border:1px solid #9fb7a8;color:#0e4334}
+.nfsep-item{border:1px solid #e0e6e1;border-radius:10px;padding:14px;margin-bottom:10px;background:white}
+.nfsep-item-cabecalho{display:flex;gap:12px;justify-content:space-between;align-items:flex-start;flex-wrap:wrap}
+.nfsep-muted{color:#6c7871;font-size:12px;margin-top:4px}.nfsep-status,.nfsep-status-ok{font-size:11px;font-weight:700;padding:5px 9px;border-radius:99px;background:#fff0d4;color:#786021}.nfsep-status-ok{background:#e3f2e8;color:#1d6f46}
+.nfsep-pendencias{font-size:12px;color:#805b19;margin:10px 0;background:#fff9ee;padding:10px;border-radius:8px}.nfsep-pendencias ul{margin:5px 0 0;padding-left:18px;line-height:1.6}
+.nfsep-ok{font-size:12px;color:#236a42}.nfsep-acoes{display:flex;gap:8px;flex-wrap:wrap;margin-top:12px}.nfsep-acoes button{background:#fff;color:#0e4334;border:1px solid #bbccbd}
+.nfsep-acoes button:disabled,.nfsep-botoes button:disabled{opacity:.5;cursor:not-allowed}
+.nfsep-erro,.nfsep-sucesso{padding:10px 12px;border-radius:8px;margin:9px 0;font-size:13px}.nfsep-erro{background:#fdf0ed;color:#9f2b23}.nfsep-sucesso{background:#eaf6e8;color:#216b40}
+.nfsep-vazio{font-size:13px;color:#627369}.nfsep-nota{border-top:1px solid #e5ede7;margin:18px 0 0;padding-top:14px;font-size:12px;color:#687b71;line-height:1.6}
+@media(max-width:740px){.nfse-preparacao{padding:12px}.nfsep-form{grid-template-columns:1fr}.nfsep-form label,.nfsep-largo,.nfsep-botoes{grid-column:1}}

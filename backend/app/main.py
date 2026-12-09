@@ -64,6 +64,10 @@ from app.security.auth import verificar_token
 from app.security.permissoes import tem_permissao
 
 
+from app.routers.modulo_fiscal import router as modulo_fiscal_router
+from app.routers.tributacao_servicos import router as tributacao_servicos_router
+from app.routers.nfse_preparacao import router as nfse_preparacao_router
+
 Base.metadata.create_all(bind=engine)
 
 
@@ -167,6 +171,18 @@ async def proteger_api(request: Request, call_next):
             content={"detail": "Token inválido ou expirado."},
         )
 
+    if request.url.path.split("/")[1] in {
+        "tributacao-servicos", "modulo-fiscal", "nfse-preparacao",
+        "configuracao-fiscal", "gestao-fiscal",
+    }:
+        acao = "visualizar" if request.method == "GET" else "editar"
+        if not usuario_tem_permissao(payload, "gestao_fiscal." + acao):
+            return resposta_sem_permissao()
+        try:
+            request.state.usuario_id = int(payload["sub"])
+        except (KeyError, TypeError, ValueError):
+            return resposta_sem_permissao()
+
     if request.url.path == "/agendamentos" or request.url.path.startswith("/agendamentos/"):
         permissao = PERMISSOES_AGENDA.get(request.method)
         if permissao and not usuario_tem_permissao(payload, permissao):
@@ -204,6 +220,9 @@ async def proteger_api(request: Request, call_next):
 
 app.include_router(usuarios_router)
 app.include_router(auth_router)
+app.include_router(modulo_fiscal_router)
+app.include_router(tributacao_servicos_router)
+app.include_router(nfse_preparacao_router)
 app.include_router(gestao_fiscal_router)
 app.include_router(configuracao_fiscal_router)
 app.include_router(pacientes_router)

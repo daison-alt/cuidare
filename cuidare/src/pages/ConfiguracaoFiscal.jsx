@@ -1,5 +1,5 @@
 import { useErro } from "../components/avisos";
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import "./ConfiguracaoFiscal.css";
 import { API_URL } from "../config";
 
@@ -48,7 +48,7 @@ const formularioInicial = {
   observacoes: "",
 };
 
-function ConfiguracaoFiscal({ onVoltar }) {
+function ConfiguracaoFiscal({ onVoltar, modo = "fiscal" }) {
   const [formulario, setFormulario] = useState(formularioInicial);
   const [configuracaoId, setConfiguracaoId] = useState(null);
   const [carregando, setCarregando] = useState(true);
@@ -62,14 +62,9 @@ function ConfiguracaoFiscal({ onVoltar }) {
   const [logoRemovendo, setLogoRemovendo] = useState(false);
   const [logoMensagem, setLogoMensagem] = useState("");
   const [logoErro, setLogoErro] = useErro();
-  const [logoVersao, setLogoVersao] = useState(Date.now());
+  const [logoVersao, setLogoVersao] = useState(() => Date.now());
 
-  useEffect(() => {
-    carregarConfiguracao();
-    carregarIdentidadeVisual();
-  }, []);
-
-  async function carregarConfiguracao() {
+  const carregarConfiguracao = useCallback(async () => {
     try {
       setCarregando(true);
       setErro("");
@@ -170,9 +165,9 @@ function ConfiguracaoFiscal({ onVoltar }) {
     } finally {
       setCarregando(false);
     }
-  }
+  }, [setErro]);
 
-  async function carregarIdentidadeVisual() {
+  const carregarIdentidadeVisual = useCallback(async () => {
     try {
       setLogoCarregando(true);
       setLogoErro("");
@@ -199,7 +194,12 @@ function ConfiguracaoFiscal({ onVoltar }) {
     } finally {
       setLogoCarregando(false);
     }
-  }
+  }, [setLogoErro]);
+
+  useEffect(() => {
+    if (modo === "fiscal") carregarConfiguracao();
+    if (modo === "sistema") carregarIdentidadeVisual();
+  }, [modo, carregarConfiguracao, carregarIdentidadeVisual]);
 
   function alterarCampo(event) {
     const { name, value, type, checked } = event.target;
@@ -373,6 +373,110 @@ function ConfiguracaoFiscal({ onVoltar }) {
     }
 
     return `${API_URL}${logo.logo_url}?v=${logoVersao}`;
+  }
+
+  if (modo === "sistema") {
+    return (
+      <section className="config-fiscal-page">
+        <div className="config-header">
+          <div>
+            <span className="config-label">CONFIGURAÇÕES DO SISTEMA</span>
+            <h2>Preferências da Cuidare</h2>
+            <p>Personalize a identidade visual do sistema. Os dados tributários estão em Gestão Fiscal.</p>
+          </div>
+          <button type="button" className="config-back-button" onClick={onVoltar}>Voltar</button>
+        </div>
+        <section className="config-card identidade-visual-card">
+          <div className="config-card-title">
+            <span>08</span>
+
+            <div>
+              <h3>Identidade visual</h3>
+              <p>
+                Personalize o Cuidare com a logo da sua clínica.
+              </p>
+            </div>
+          </div>
+
+          <div className="identidade-visual-content">
+            <div className="identidade-logo-preview">
+              {logoCarregando ? (
+                <span>Carregando...</span>
+              ) : logo?.logo_url ? (
+                <img
+                  src={obterLogoUrl()}
+                  alt="Logo da Cuidare"
+                />
+              ) : (
+                <div className="identidade-logo-vazia">
+                  <strong>C</strong>
+                  <span>Sem logo cadastrada</span>
+                </div>
+              )}
+            </div>
+
+            <div className="identidade-logo-info">
+              <strong>Logo da Cuidare</strong>
+
+              <p>
+                Essa logo será utilizada na identidade visual
+                do sistema, incluindo o menu lateral e o
+                painel principal.
+              </p>
+
+              <p className="identidade-formatos">
+                Formatos aceitos: PNG, JPG, JPEG e WEBP.
+                Tamanho máximo: 5 MB.
+              </p>
+
+              <div className="identidade-logo-actions">
+                <label className="config-save-button identidade-upload-button">
+                  {logoEnviando
+                    ? "Enviando..."
+                    : logo
+                    ? "Substituir logo"
+                    : "Escolher logo"}
+
+                  <input
+                    type="file"
+                    accept="image/png,image/jpeg,image/webp"
+                    onChange={enviarLogo}
+                    disabled={logoEnviando}
+                    hidden
+                  />
+                </label>
+
+                {logo && (
+                  <button
+                    type="button"
+                    className="config-cancel-button"
+                    onClick={removerLogo}
+                    disabled={logoRemovendo}
+                  >
+                    {logoRemovendo
+                      ? "Removendo..."
+                      : "Remover logo"}
+                  </button>
+                )}
+              </div>
+
+              {logoMensagem && (
+                <div className="config-success identidade-mensagem">
+                  {logoMensagem}
+                </div>
+              )}
+
+              {logoErro && (
+                <div className="config-error identidade-mensagem">
+                  {logoErro}
+                </div>
+              )}
+            </div>
+          </div>
+        </section>
+
+      </section>
+    );
   }
 
   if (carregando) {
@@ -931,94 +1035,6 @@ function ConfiguracaoFiscal({ onVoltar }) {
           />
         </section>
 
-<section className="config-card identidade-visual-card">
-          <div className="config-card-title">
-            <span>08</span>
-
-            <div>
-              <h3>Identidade visual</h3>
-              <p>
-                Personalize o Cuidare com a logo da sua clínica.
-              </p>
-            </div>
-          </div>
-
-          <div className="identidade-visual-content">
-            <div className="identidade-logo-preview">
-              {logoCarregando ? (
-                <span>Carregando...</span>
-              ) : logo?.logo_url ? (
-                <img
-                  src={obterLogoUrl()}
-                  alt="Logo da Cuidare"
-                />
-              ) : (
-                <div className="identidade-logo-vazia">
-                  <strong>C</strong>
-                  <span>Sem logo cadastrada</span>
-                </div>
-              )}
-            </div>
-
-            <div className="identidade-logo-info">
-              <strong>Logo da Cuidare</strong>
-
-              <p>
-                Essa logo será utilizada na identidade visual
-                do sistema, incluindo o menu lateral e o
-                painel principal.
-              </p>
-
-              <p className="identidade-formatos">
-                Formatos aceitos: PNG, JPG, JPEG e WEBP.
-                Tamanho máximo: 5 MB.
-              </p>
-
-              <div className="identidade-logo-actions">
-                <label className="config-save-button identidade-upload-button">
-                  {logoEnviando
-                    ? "Enviando..."
-                    : logo
-                    ? "Substituir logo"
-                    : "Escolher logo"}
-
-                  <input
-                    type="file"
-                    accept="image/png,image/jpeg,image/webp"
-                    onChange={enviarLogo}
-                    disabled={logoEnviando}
-                    hidden
-                  />
-                </label>
-
-                {logo && (
-                  <button
-                    type="button"
-                    className="config-cancel-button"
-                    onClick={removerLogo}
-                    disabled={logoRemovendo}
-                  >
-                    {logoRemovendo
-                      ? "Removendo..."
-                      : "Remover logo"}
-                  </button>
-                )}
-              </div>
-
-              {logoMensagem && (
-                <div className="config-success identidade-mensagem">
-                  {logoMensagem}
-                </div>
-              )}
-
-              {logoErro && (
-                <div className="config-error identidade-mensagem">
-                  {logoErro}
-                </div>
-              )}
-            </div>
-          </div>
-        </section>
 
         <div className="config-actions">
           <button

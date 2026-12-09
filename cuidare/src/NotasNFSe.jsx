@@ -1,3 +1,4 @@
+import NfsePreparacao from "./NfsePreparacao";
 import { useMensagem, mensagemEhErro } from "./components/avisos";
 import React, { useEffect, useState } from "react";
 import { API_URL } from "./config";
@@ -67,33 +68,6 @@ export default function NotasNFSe({ onVoltar }) {
     carregarNotas();
   }, []);
 
-  async function emitirNFSe(id) {
-    try {
-      setMensagem(`Emitindo NFS-e do recibo #${id}...`);
-
-      const response = await fetch(
-        `${API_URL}/recibos/${id}/emitir-nfse`,
-        {
-          method: "POST",
-        }
-      );
-
-      const data = await response.json();
-
-      if (!response.ok) {
-        throw new Error(data?.detail || "Erro ao emitir NFS-e.");
-      }
-
-      setMensagem(
-        `NFS-e emitida com sucesso: ${data.numero_nfse}`
-      );
-
-      await carregarNotas();
-    } catch (error) {
-      console.error(error);
-      setMensagem(`Erro ao emitir NFS-e: ${error.message || "Falha desconhecida."}`);
-    }
-  }
 
   return (
     <div
@@ -150,6 +124,8 @@ export default function NotasNFSe({ onVoltar }) {
         </div>
       )}
 
+      <NfsePreparacao />
+      <p>Registros internos anteriores. Confirme a autorização no portal oficial.</p>
       <div
         style={{
           background: "#fff",
@@ -251,7 +227,7 @@ export default function NotasNFSe({ onVoltar }) {
                     <td style={{ padding: "14px" }}>
                       {nota.status_nfse !== "Emitida" ? (
                         <button
-                          onClick={() => emitirNFSe(nota.id)}
+                          disabled
                           style={{
                             padding: "8px 14px",
                             border: "none",
@@ -262,7 +238,7 @@ export default function NotasNFSe({ onVoltar }) {
                             fontWeight: 600,
                           }}
                         >
-                          Emitir NFS-e
+                          Emissão indisponível
                         </button>
                       ) : (
                         <button

@@ -843,7 +843,7 @@ function App() {
         onNavigate={setCurrentPage}
         onLogout={handleLogout}
       >
-      <ConfiguracaoFiscal
+      <ConfiguracaoFiscal modo="sistema"
         configuracaoId={configuracaoFiscalSelecionada}
         onVoltar={() => setCurrentPage("dashboard")}
       />

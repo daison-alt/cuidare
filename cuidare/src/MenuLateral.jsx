@@ -69,7 +69,12 @@ export default function MenuLateral({
           </span>
 
           {grupo.itens
-            .filter(([pagina]) => pagina !== "usuarios" || administrador)
+            .filter(([pagina]) => {
+              if (administrador) return true;
+              if (["usuarios", "configuracao-fiscal"].includes(pagina)) return false;
+              if (["gestao-fiscal", "notas"].includes(pagina)) return ["contabilidade", "contador"].includes(String(perfil).toLowerCase());
+              return true;
+            })
             .map(([pagina, nome, Icone]) => {
               const ativo = atual === pagina;
 

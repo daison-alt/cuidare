@@ -108,17 +108,5 @@ def criar_nfse_do_recebimento(
 
 
 @router.post("/{recibo_id}/emitir-nfse")
-def emitir_nfse(recibo_id: int, db: Session = Depends(get_db)):
-    recibo = db.query(ReciboNFSe).filter(ReciboNFSe.id == recibo_id).first()
-    if not recibo:
-        raise HTTPException(status_code=404, detail="Recibo não encontrado.")
-    
-    # Simulação da integração de chamada com a API de NFe (Focus NFe / PlugNotas / e-Notas)
-    # Na integração final, os dados do Certificado A1 salvos na ConfiguracaoClinica são usados aqui.
-    recibo.status_nfse = "Emitida"
-    recibo.numero_nfse = f"NFE-{recibo.id}0092"
-    recibo.url_pdf_nfse = f"https://api.cuidareclinic.com.br/notas/pdf/{recibo.id}"
-    
-    db.commit()
-    db.refresh(recibo)
-    return {"status": "sucesso", "mensagem": "NFS-e emitida com sucesso!", "numero_nfse": recibo.numero_nfse}
+def emitir_nfse(recibo_id: int):
+    raise HTTPException(status_code=501, detail="Emissão oficial de NFS-e ainda não configurada.")

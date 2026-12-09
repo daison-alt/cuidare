@@ -271,6 +271,7 @@ function Login({ onLogin }) {
             </button>
           </form>
 
+          <a href="?recuperar-senha">Esqueci minha senha</a>
           <div className="login-separator" aria-hidden="true"><span>OU</span></div>
           <div className="login-security">
             <svg viewBox="0 0 24 24" fill="none" stroke="currentColor"

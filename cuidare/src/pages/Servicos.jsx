@@ -429,16 +429,14 @@ export default function Servicos({ onVoltar, onAbrirPlanosPilates, onAbrirAlunos
                 : "Altere o filtro para visualizar outros serviços."}
             </p>
 
-            {servicos.length === 0 && (
-              {!somenteLeitura && (
-                <button
-                  type="button"
-                  className="servicos-button primary"
-                  onClick={abrirNovo}
-                >
-                  + Cadastrar primeiro serviço
-                </button>
-              )}
+            {servicos.length === 0 && !somenteLeitura && (
+              <button
+                type="button"
+                className="servicos-button primary"
+                onClick={abrirNovo}
+              >
+                + Cadastrar primeiro serviço
+              </button>
             )}
           </div>
         ) : (

@@ -983,6 +983,8 @@ function App() {
         onLogout={handleLogout}
       >
       <CentralRecibos
+        onAbrirNotas={normalizarPerfil(usuarioLogado?.perfil) === "administrador"
+          ? () => setCurrentPage("notas") : undefined}
         onVoltar={() => setCurrentPage("financeiro")}
       />
       </LayoutPrincipal>

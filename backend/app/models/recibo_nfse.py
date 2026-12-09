@@ -26,3 +26,10 @@ class ReciboNFSe(Base):
     numero_nfse = Column(String(50), nullable=True)
     url_pdf_nfse = Column(String(500), nullable=True)
     mensagem_erro_nfse = Column(Text, nullable=True)
+
+
+class OrigemNFSe(Base):
+    """Relaciona cada pagamento ao seu preparo, inclusive parcelas de mesmo valor."""
+    __tablename__ = "origens_nfse"
+    recebimento_id = Column(Integer, ForeignKey("recebimentos_conta.id"), primary_key=True)
+    recibo_id = Column(Integer, ForeignKey("recibos_nfse.id"), nullable=False, unique=True)

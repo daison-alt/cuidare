@@ -115,9 +115,9 @@ function Financeiro({ onVoltar, onAbrirCaixa , atalhoDashboard }) { // CUIDARE_I
   const [pacientesFinanceiro, setPacientesFinanceiro] = useState([]);
   const [erroNomesFinanceiro, setErroNomesFinanceiro] = useState(false);
   const [visaoCobrancas, setVisaoCobrancas] = useState(
-    () => atalhoDashboard?.aba === "receber" ? "todas" : "alunos"
+    () => atalhoDashboard?.pacienteId != null ? "alunos" : atalhoDashboard?.aba === "receber" ? "todas" : "alunos"
   );
-  const [alunoSelecionadoId, setAlunoSelecionadoId] = useState(null);
+  const [alunoSelecionadoId, setAlunoSelecionadoId] = useState(() => atalhoDashboard?.pacienteId != null ? String(atalhoDashboard.pacienteId) : null);
   const [buscaAluno, setBuscaAluno] = useState("");
 
   const formularioInicial = {

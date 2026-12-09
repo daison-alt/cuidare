@@ -6,6 +6,7 @@ import { API_URL } from "../config";
 const STATUS_LABELS = {
   agendado: "Agendado",
   confirmado: "Confirmado",
+  presente: "Presente · aguardando atendimento",
   em_atendimento: "Em atendimento",
   concluido: "Concluído",
   cancelado: "Cancelado",
@@ -30,8 +31,9 @@ function Agenda({
   onEditarAgendamento,
   onVisualizarAgendamento,
   onAbrirProntuario, // CUIDARE_AGENDA_PRONTUARIO_V1
+  onAbrirCobrancas,
 }) {
-  const hoje = new Date().toISOString().slice(0, 10);
+  const hoje = new Date().toLocaleDateString("sv-SE", { timeZone: "America/Sao_Paulo" });
 
   const [dataSelecionada, setDataSelecionada] = useState(hoje);
   const [agendamentos, setAgendamentos] = useState([]);
@@ -140,10 +142,7 @@ function Agenda({
     }
   }, [setErro]);
 
-  async function registrarPresenca(agendamento) {
-    if (agendamento.status === "concluido") {
-      return;
-    }
+  async function registrarPresenca(agendamento, status = "presente", abrirCobrancas = true) {
 
     if (["cancelado", "faltou"].includes(agendamento.status)) {
       return;
@@ -169,7 +168,7 @@ function Agenda({
             Authorization: `Bearer ${token}`,
           },
           body: JSON.stringify({
-            status: "concluido",
+            status,
           }),
         }
       );
@@ -193,10 +192,13 @@ function Agenda({
       setAgendamentos((anteriores) =>
         anteriores.map((item) =>
           item.id === agendamento.id
-            ? { ...item, ...dados, status: "concluido" }
+            ? { ...item, ...dados }
             : item
         )
       );
+      if (abrirCobrancas && onAbrirCobrancas && ["normal", "avulsa", "plano"].includes(agendamento.tipo_atendimento || "normal")) {
+        onAbrirCobrancas({ ...agendamento, ...dados });
+      }
     } catch (error) {
       console.error("Erro ao registrar presença:", error);
       setErro(
@@ -334,11 +336,9 @@ function Agenda({
               const paciente = buscarPaciente(agendamento.paciente_id);
               const servico = buscarServico(agendamento.servico_id);
               const profissional = buscarProfissional(agendamento.profissional_id);
-              const podeRegistrarPresenca = ![
-                "concluido",
-                "cancelado",
-                "faltou",
-              ].includes(agendamento.status);
+              const podeRegistrarPresenca = ["agendado", "confirmado"].includes(agendamento.status);
+              const presente = ["presente", "em_atendimento", "concluido"].includes(agendamento.status);
+              const temCobranca = ["normal", "avulsa", "plano"].includes(agendamento.tipo_atendimento || "normal");
 
               return (
                 <article className="agenda-card" key={agendamento.id}>
@@ -423,14 +423,36 @@ function Agenda({
                       >
                         {registrandoPresenca === agendamento.id
                           ? "Registrando..."
-                          : "✓ Presença"}
+                          : temCobranca && onAbrirCobrancas ? "✓ Presença / cobrar" : "✓ Presença"}
                       </button>
                     )}
 
+                    {presente && onAbrirCobrancas && temCobranca && (
+                      <button type="button" disabled={registrandoPresenca === agendamento.id}
+                        onClick={() => {
+                          if (agendamento.conta_receber_id || agendamento.tipo_atendimento === "plano") {
+                            onAbrirCobrancas(agendamento);
+                          } else if (window.confirm("Não há cobrança vinculada a este atendimento. Confirme que não houve cobrança manual antes de criar a conta.")) {
+                            registrarPresenca(agendamento, agendamento.status);
+                          }
+                        }}>
+                        {agendamento.conta_receber_id || agendamento.tipo_atendimento === "plano" ? "Ver cobrança / receber" : "Gerar cobrança faltante"}
+                      </button>
+                    )}
+                    {agendamento.status === "presente" && (
+                      <button type="button" disabled={registrandoPresenca === agendamento.id}
+                        onClick={() => registrarPresenca(agendamento, "em_atendimento", false)}>
+                        Iniciar atendimento
+                      </button>
+                    )}
+                    {agendamento.status === "em_atendimento" && (
+                      <button type="button" disabled={registrandoPresenca === agendamento.id}
+                        onClick={() => registrarPresenca(agendamento, "concluido", false)}>
+                        Concluir atendimento
+                      </button>
+                    )}
                     {agendamento.status === "concluido" && (
-                      <span className="agenda-presenca-registrada">
-                        ✓ Presente
-                      </span>
+                      <span className="agenda-presenca-registrada">✓ Concluído</span>
                     )}
 
                     {onVisualizarAgendamento && (

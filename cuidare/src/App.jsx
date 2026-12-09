@@ -73,6 +73,7 @@ function formatarUsuarioApi(usuario) {
 const STATUS_LABELS = {
   agendado: "Agendado",
   confirmado: "Confirmado",
+  presente: "Presente",
   em_atendimento: "Em atendimento",
   concluido: "Concluído",
   cancelado: "Cancelado",
@@ -675,6 +676,15 @@ function App() {
       <Agenda
         onVoltar={() => setCurrentPage("dashboard")}
         onNovoAgendamento={() => setCurrentPage("novo-agendamento")}
+        onAbrirCobrancas={podeVerFinanceiroDashboard ? (agendamento) => {
+          setAtalhoFinanceiro({
+            aba: "receber", vencimento: "todos",
+            pacienteId: agendamento.paciente_id,
+            contaId: agendamento.tipo_atendimento === "plano" ? null : (agendamento.conta_receber_id ?? null),
+            origem: "agenda",
+          });
+          setCurrentPage("financeiro");
+        } : undefined}
         onAbrirProntuario={
           ["administrador", "fisioterapeuta"].includes(
             normalizarPerfil(usuarioLogado?.perfil)
@@ -883,7 +893,7 @@ function App() {
         onLogout={handleLogout}
       >
       <Financeiro
-        onVoltar={() => setCurrentPage("dashboard")}
+        onVoltar={() => setCurrentPage(atalhoFinanceiro?.origem === "agenda" ? "agenda" : "dashboard")}
         onAbrirCaixa={() => setCurrentPage("caixa")} // CUIDARE_INTEGRIDADE_FINANCEIRA_V1
               atalhoDashboard={atalhoFinanceiro}
       />

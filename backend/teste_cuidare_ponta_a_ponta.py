@@ -10,7 +10,8 @@ import sys
 os.environ.setdefault("CUIDARE_SECRET_KEY", secrets.token_hex(32))
 from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parent))
-from datetime import date, time
+from datetime import datetime, time, timedelta
+from zoneinfo import ZoneInfo
 from decimal import Decimal
 from sqlalchemy import create_engine
 from sqlalchemy.orm import Session
@@ -23,6 +24,9 @@ from app.models.caixa import Caixa
 from app.models.conta_receber import ContaReceber
 from app.models.movimentacao_caixa import MovimentacaoCaixa
 from app.models.recibo_nfse import ReciboNFSe
+from app.models.aluno_plano_pilates import AlunoPlanoPilates
+from app.models.plano_pilates import PlanoPilates
+from app.services.cobranca_pilates import criar_cobranca_plano
 from app.routers.pacientes import criar_paciente
 from app.routers.agendamentos import criar_agendamento, atualizar_agendamento
 from app.routers.recebimentos_conta import criar_recebimento, listar_recibos_financeiros
@@ -34,7 +38,7 @@ from app.schemas.recebimento_conta import RecebimentoContaCriar
 from app.schemas.recibo_nfse import RegistroPortal
 
 D = Decimal
-DIA = date(2027, 2, 2)
+DIA = datetime.now(ZoneInfo("America/Sao_Paulo")).date()
 NOME = 'Paciente Ficticio QA Cuidare'
 USUARIO = {'id': 1, 'perfil': 'administrador'}
 
@@ -69,8 +73,6 @@ def main():
             ag = atualizar_agendamento(aid, AgendamentoAtualizar(status='presente'), db)
             check(ag['status'] == 'presente', 'Presença sem concluir atendimento')
             conta = db.query(ContaReceber).filter_by(agendamento_id=aid).one()
-            from datetime import datetime
-            from zoneinfo import ZoneInfo
             check(conta.valor == D('100') and conta.status == 'pendente' and conta.vencimento == datetime.now(ZoneInfo('America/Sao_Paulo')).date(), 'Cobrança automática no dia da chegada')
             check(ag['conta_receber_id'] == conta.id, 'Atalho para a cobrança vinculada')
             atualizar_agendamento(aid, AgendamentoAtualizar(status='presente'), db)
@@ -112,6 +114,22 @@ def main():
                 outro = criar_agendamento(AgendamentoCriar(paciente_id=paciente.id, profissional_id=profissional.id, servico_id=servico.id, data=DIA, hora_inicio=time(inicio), hora_fim=time(fim), tipo_atendimento=tipo, motivo_cortesia=motivo), db)
                 atualizar_agendamento(outro['id'], AgendamentoAtualizar(status='presente'), db)
                 check(db.query(ContaReceber).filter_by(agendamento_id=outro['id']).count() == (1 if tipo == 'avulsa' else 0), 'Regra de cobrança na chegada: '+tipo)
+            plano = PlanoPilates(nome='Plano QA', modalidade='grupo', periodo='mensal', frequencia_semanal=2, quantidade_aulas=8, valor=D('250'))
+            pilates = Servico(nome='Pilates grupo QA', modalidade_pilates='grupo', valor='80,00', duracao_minutos=60, ativo=True)
+            db.add_all([plano, pilates]); db.flush()
+            contrato = AlunoPlanoPilates(paciente_id=paciente.id, plano_id=plano.id, data_inicio=DIA, data_fim=DIA+timedelta(days=30), valor_contratado=D('250'), aulas_previstas=8, aulas_utilizadas=0, status='ativo', ativo=True)
+            db.add(contrato); db.flush()
+            conta_plano = criar_cobranca_plano(db, contrato, plano)
+            db.commit()
+            total_contas = db.query(ContaReceber).count()
+            aula = criar_agendamento(AgendamentoCriar(paciente_id=paciente.id, profissional_id=profissional.id, servico_id=pilates.id, data=DIA, hora_inicio=time(17), hora_fim=time(18), tipo_atendimento='plano', aluno_plano_id=contrato.id), db)
+            atualizar_agendamento(aula['id'], AgendamentoAtualizar(status='presente'), db)
+            db.refresh(contrato)
+            check(contrato.aulas_utilizadas == 0 and db.query(ContaReceber).count() == total_contas and conta_plano.status == 'pendente', 'Presença do Pilates mantém a cobrança original da matrícula sem consumir aula')
+            atualizar_agendamento(aula['id'], AgendamentoAtualizar(status='em_atendimento'), db)
+            atualizar_agendamento(aula['id'], AgendamentoAtualizar(status='concluido'), db)
+            db.refresh(contrato)
+            check(contrato.aulas_utilizadas == 1 and db.query(ContaReceber).count() == total_contas, 'Conclusão do Pilates consome uma aula sem duplicar mensalidade')
             print('\nRESULTADO: teste de integração concluído; nenhuma NFS-e real foi emitida.')
     finally:
         engine.dispose()

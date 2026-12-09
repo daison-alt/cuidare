@@ -7,6 +7,7 @@ import { API_URL } from "../config";
 const STATUS_LABELS = {
   agendado: "Agendado",
   confirmado: "Confirmado",
+  presente: "Presente",
   em_atendimento: "Em atendimento",
   concluido: "Concluído",
   cancelado: "Cancelado",

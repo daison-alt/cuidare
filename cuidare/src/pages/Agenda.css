@@ -210,6 +210,11 @@
   color: #287449;
 }
 
+.agenda-status-presente {
+  background: #eaf6ef;
+  color: #176247;
+}
+
 .agenda-status-em_atendimento {
   background: #fff4df;
   color: #986b19;

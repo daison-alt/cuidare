@@ -37,7 +37,7 @@ function calcularHoraFim(horaInicio, duracaoMinutos) {
 }
 
 function NovoAgendamento({ onVoltar, onSalvo }) {
-  const hoje = new Date().toISOString().slice(0, 10);
+  const hoje = new Date().toLocaleDateString("sv-SE", { timeZone: "America/Sao_Paulo" });
 
   const [pacientes, setPacientes] = useState([]);
   const [servicos, setServicos] = useState([]);
@@ -507,7 +507,7 @@ function NovoAgendamento({ onVoltar, onSalvo }) {
                 <small>
                   Duração:{" "}
                   {servicoSelecionado.duracao_minutos} minutos
-                  {ehAvulsa &&
+                  {(ehAvulsa || formulario.tipo_atendimento === "normal") &&
                     ` • Valor: R$ ${Number(
                       servicoSelecionado.valor || 0
                     ).toFixed(2).replace(".", ",")}`}
@@ -684,7 +684,7 @@ function NovoAgendamento({ onVoltar, onSalvo }) {
               </div>
             )}
 
-            {ehAvulsa && (
+            {(ehAvulsa || formulario.tipo_atendimento === "normal") && (
               <div className="novo-agendamento-field novo-agendamento-field-full">
                 <div
                   style={{
@@ -695,12 +695,10 @@ function NovoAgendamento({ onVoltar, onSalvo }) {
                     fontSize: "14px",
                   }}
                 >
-                  <strong>Aula avulsa</strong>
+                  <strong>Pagamento do atendimento</strong>
                   <br />
-                  O valor será definido pelo serviço. Ao concluir o
-                  atendimento, o sistema criará automaticamente uma
-                  Conta a Receber. O recebimento será feito normalmente
-                  pelo módulo financeiro.
+                  O valor será definido pelo serviço. Ao registrar a presença,
+                  o sistema criará uma conta a receber, antes do atendimento.
                 </div>
               </div>
             )}

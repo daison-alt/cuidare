@@ -8,6 +8,7 @@ import { prepararSomAviso } from "../components/avisoAudio";
 const STATUS_OPTIONS = [
   { value: "agendado", label: "Agendado" },
   { value: "confirmado", label: "Confirmado" },
+  { value: "presente", label: "Presente" },
   { value: "em_atendimento", label: "Em atendimento" },
   { value: "concluido", label: "Concluído" },
   { value: "cancelado", label: "Cancelado" },
@@ -721,7 +722,7 @@ function EditarAgendamento({ agendamentoId, onVoltar, onSalvo }) {
               </div>
             )}
 
-            {ehAvulsa && (
+            {(ehAvulsa || formulario.tipo_atendimento === "normal") && (
               <div className="novo-agendamento-field novo-agendamento-field-full">
                 <div
                   style={{
@@ -732,9 +733,9 @@ function EditarAgendamento({ agendamentoId, onVoltar, onSalvo }) {
                     fontSize: "14px",
                   }}
                 >
-                  <strong>Aula avulsa</strong>
+                  <strong>Pagamento do atendimento</strong>
                   <br />
-                  Ao concluir o atendimento, o sistema criará
+                  Ao registrar a presença, o sistema criará
                   automaticamente a Conta a Receber com o valor
                   do serviço.
                 </div>

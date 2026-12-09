@@ -31,7 +31,7 @@ function nomeFormaPagamento(forma) {
   return nomes[forma] || forma;
 }
 
-export default function CentralRecibos({ onVoltar }) {
+export default function CentralRecibos({ onVoltar, onAbrirNotas }) {
   const [recibos, setRecibos] = useState([]);
   const [carregando, setCarregando] = useState(true);
   const [erro, setErro] = useErro();
@@ -57,6 +57,19 @@ export default function CentralRecibos({ onVoltar }) {
     carregarRecibos();
     return () => { ativo = false; };
   }, [setErro]);
+
+  async function prepararNota(recibo) {
+    try {
+      const resposta = await fetch(`${API_URL}/recibos/recebimento/${recibo.id}`, { method: "POST" });
+      if (!resposta.ok) {
+        const dados = await resposta.json();
+        throw new Error(dados.detail || "Falha ao preparar a nota.");
+      }
+      onAbrirNotas();
+    } catch (error) {
+      setErro(error.message);
+    }
+  }
 
   function abrirPdf(recibo) {
     setReciboVisualizacao({ id: recibo.id, numero: recibo.numero_recibo });
@@ -262,6 +275,7 @@ export default function CentralRecibos({ onVoltar }) {
                       >
                         Ver / Imprimir PDF
                       </button>
+                      {onAbrirNotas && <button onClick={() => prepararNota(recibo)}>Preparar NFS-e</button>}
                     </td>
                   </tr>
                 ))}

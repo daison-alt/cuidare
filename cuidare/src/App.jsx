@@ -68,6 +68,7 @@ function formatarDinheiroDashboard(valor) {
 function App() {
   const [pacienteSelecionado, setPacienteSelecionado] = useState(null);
   const [agendamentoSelecionado, setAgendamentoSelecionado] = useState(null);
+  const [dataAgendaRetorno, setDataAgendaRetorno] = useState(null); // CUIDARE_AGENDA_FINANCEIRO_V1
   // CUIDARE_AGENDA_PRONTUARIO_V1
   const [origemProntuario, setOrigemProntuario] = useState("pacientes");
   const [atendimentoAgendaProntuario, setAtendimentoAgendaProntuario] = useState(null);
@@ -658,7 +659,24 @@ function App() {
         onLogout={handleLogout}
       >
       <Agenda
+        dataInicial={dataAgendaRetorno}
         onVoltar={() => setCurrentPage("dashboard")}
+        onAbrirFinanceiro={
+          ["administrador", "secretaria"].includes(
+            normalizarPerfil(usuarioLogado?.perfil)
+          )
+            ? (contaId, dataAgenda) => {
+                setDataAgendaRetorno(dataAgenda);
+                setAtalhoFinanceiro({
+                  aba: "receber",
+                  vencimento: "todos",
+                  contaId,
+                  origem: "agenda",
+                });
+                setCurrentPage("financeiro");
+              }
+            : undefined
+        }
         onNovoAgendamento={() => setCurrentPage("novo-agendamento")}
         onAbrirProntuario={
           ["administrador", "fisioterapeuta"].includes(
@@ -862,7 +880,9 @@ function App() {
         onLogout={handleLogout}
       >
       <Financeiro
-        onVoltar={() => setCurrentPage("dashboard")}
+        onVoltar={() => setCurrentPage(
+          atalhoFinanceiro?.origem === "agenda" ? "agenda" : "dashboard"
+        )}
         onAbrirCaixa={() => setCurrentPage("caixa")} // CUIDARE_INTEGRIDADE_FINANCEIRA_V1
               atalhoDashboard={atalhoFinanceiro}
       />

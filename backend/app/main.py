@@ -39,6 +39,7 @@ from app.routers.prontuarios import router as prontuarios_router
 from app.routers.avaliacoes_fisioterapeuticas import router as avaliacoes_fisioterapeuticas_router
 from app.routers.evolucoes import router as evolucoes_router
 from app.routers.agendamentos import router as agendamentos_router
+from app.routers.agenda_financeiro import router as agenda_financeiro_router # CUIDARE_AGENDA_FINANCEIRO_V1
 from app.routers.servicos import router as servicos_router
 from app.routers.contas_receber import router as contas_receber_router
 from app.routers.recebimentos_conta import router as recebimentos_conta_router
@@ -210,6 +211,7 @@ app.include_router(prontuarios_router)
 app.include_router(avaliacoes_fisioterapeuticas_router)
 app.include_router(evolucoes_router)
 app.include_router(agendamentos_router)
+app.include_router(agenda_financeiro_router)
 app.include_router(servicos_router)
 app.include_router(recebimentos_conta_router)
 app.include_router(recebimento_lote_router)

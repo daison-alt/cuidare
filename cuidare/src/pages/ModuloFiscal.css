@@ -1,0 +1,17 @@
+.modulo-fiscal{padding:20px 0;display:grid;gap:14px}.modulo-fiscal label{display:grid;gap:5px;font-weight:600;font-size:14px}.modulo-fiscal input,.modulo-fiscal select,.modulo-fiscal textarea{padding:10px;border:1px solid #b8c7c1;border-radius:8px;background:var(--card-bg,#fff);color:inherit;max-width:100%}.modulo-fiscal button{background:#0e4334;color:white;border:0;border-radius:8px;padding:10px 14px;cursor:pointer;width:fit-content}.modulo-fiscal button:disabled{opacity:.55}.mf-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(210px,1fr));gap:14px}.mf-alerta{padding:10px;border:1px solid #b8c7c1;border-radius:8px}.mf-aviso{font-size:13px;color:#946000}.mf-revisoes{display:grid;gap:10px}.mf-revisoes article{border:1px solid #b8c7c1;border-radius:10px;padding:12px}.mf-revisoes p{margin:8px 0}.mf-acoes{display:flex;gap:8px;margin-top:10px;flex-wrap:wrap}
+.mf-pendencias{border-top:1px solid #b8c7c1;padding-top:16px}.mf-indicadores{display:grid;grid-template-columns:repeat(auto-fit,minmax(145px,1fr));gap:12px}.mf-indicadores>div{border:1px solid #b8c7c1;border-radius:10px;padding:14px;display:grid;gap:6px}.mf-indicadores strong{font-size:24px}.mf-indicadores span{font-size:13px}
+
+/* Cuidare Fiscal Fase 2D */
+.mf-fonte-oficial,.mf-fechamento{border-top:1px solid #b8c7c1;padding-top:18px;display:grid;gap:12px}
+.mf-lista-fontes,.mf-checklist{display:grid;gap:10px}
+.mf-lista-fontes article,.mf-checklist article{border:1px solid #b8c7c1;border-radius:10px;padding:13px;display:grid;gap:7px;min-width:0}
+.mf-lista-fontes article p,.mf-checklist article p{margin:0}
+.mf-lista-fontes a{text-decoration:underline;overflow-wrap:anywhere}
+.mf-situacao{font-size:12px;color:#2e6151}
+.mf-destaque{color:#986200;font-weight:700}
+.mf-erro-fonte{font-size:12px;color:#986200;overflow-wrap:anywhere}
+.mf-check-item{display:flex!important;flex-direction:row;align-items:center;gap:12px}
+.mf-check-item input{width:18px;height:18px;flex-shrink:0}
+.mf-competencia{max-width:220px}
+.mf-check-detalhe{display:flex;gap:9px;flex-wrap:wrap;align-items:center}
+.mf-check-detalhe input{flex:1;min-width:210px}

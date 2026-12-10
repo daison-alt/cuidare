@@ -2,6 +2,8 @@ import { useErro } from "../components/avisos";
 import "./Agenda.css";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { API_URL } from "../config";
+import PainelAgendaInteligente, { limparTexto } from "../components/PainelAgendaInteligente";
+import AtendimentoFinanceiro from "../components/AtendimentoFinanceiro";
 
 const STATUS_LABELS = {
   agendado: "Agendado",
@@ -44,6 +46,35 @@ function Agenda({
   const [carregando, setCarregando] = useState(true);
   const [erro, setErro] = useErro();
   const [registrandoPresenca, setRegistrandoPresenca] = useState(null);
+
+  const [buscaPaciente, setBuscaPaciente] = useState("");
+  const [filtroStatus, setFiltroStatus] = useState("todos");
+  const [filtroModalidade, setFiltroModalidade] = useState("todos");
+
+  const [resumoFinanceiro, setResumoFinanceiro] = useState(null);
+  const [erroFinanceiro, setErroFinanceiro] = useState("");
+  const atualizarResumoFinanceiro = useCallback(async (data, signal) => {
+    try {
+      setErroFinanceiro("");
+      const resposta = await fetch(`${API_URL}/agenda-financeiro/resumo?data=${encodeURIComponent(data)}`, {
+        headers: { Authorization: `Bearer ${obterToken()}` }, signal,
+      });
+      if (!resposta.ok) throw new Error("Nao foi possivel consultar o resumo financeiro.");
+      const corpo = await resposta.json();
+      if (!signal?.aborted) setResumoFinanceiro(corpo);
+    } catch (error) {
+      if (signal?.aborted) return;
+      setResumoFinanceiro(null);
+      setErroFinanceiro(error.message);
+    }
+  }, []);
+  useEffect(() => {
+    if (!onAbrirCobrancas) return;
+    const controller = new AbortController();
+    setResumoFinanceiro(null);
+    atualizarResumoFinanceiro(dataSelecionada, controller.signal);
+    return () => controller.abort();
+  }, [dataSelecionada, Boolean(onAbrirCobrancas), atualizarResumoFinanceiro]);
 
   const carregarDados = useCallback(async () => {
     try {
@@ -196,6 +227,7 @@ function Agenda({
             : item
         )
       );
+      if (onAbrirCobrancas) atualizarResumoFinanceiro(dataSelecionada);
       if (abrirCobrancas && onAbrirCobrancas && ["normal", "avulsa", "plano"].includes(agendamento.tipo_atendimento || "normal")) {
         onAbrirCobrancas({ ...agendamento, ...dados });
       }
@@ -222,17 +254,51 @@ function Agenda({
       .sort((a, b) => a.hora_inicio.localeCompare(b.hora_inicio));
   }, [agendamentos, dataSelecionada]);
 
+  const agendamentosVisiveis = useMemo(() => {
+    const busca = limparTexto(buscaPaciente.trim());
+    const nomes = new Map(pacientes.map((p) => [String(p.id), p.nome]));
+    const modalidades = new Map(
+      servicos.map((s) => [String(s.id), s.modalidade_pilates])
+    );
+    return agendamentosDoDia.filter((item) => {
+      const nome = limparTexto(nomes.get(String(item.paciente_id)) || "");
+      if (busca && !nome.includes(busca)) return false;
+      // CUIDARE_AGENDA_ATALHOS_V3
+      if (filtroStatus === "agendados_confirmados") {
+        if (!["agendado", "confirmado"].includes(item.status)) return false;
+      } else if (filtroStatus !== "todos" && item.status !== filtroStatus) {
+        return false;
+      }
+      if (filtroModalidade !== "todos") {
+        const atual = modalidades.get(String(item.servico_id));
+        if (filtroModalidade === "outros") {
+          if (atual === "grupo" || atual === "individual") return false;
+        } else if (atual !== filtroModalidade) return false;
+      }
+      return true;
+    });
+  }, [agendamentosDoDia, pacientes, servicos, buscaPaciente, filtroStatus, filtroModalidade]);
+
+  const filtrosAtivos =
+    Boolean(buscaPaciente.trim()) ||
+    filtroStatus !== "todos" ||
+    filtroModalidade !== "todos";
+
   // CUIDARE_TURNO_GRADE_V1 — grade das 06h às 21h, incluindo eventuais horários extras.
   const faixasAgenda = useMemo(() => {
+    // CUIDARE_AGENDA_FILTRO_FAIXAS_V4
     const todas = new Set(
-      Array.from({ length: 16 }, (_, i) => String(i + 6).padStart(2, "0"))
+      filtrosAtivos
+        ? []
+        : Array.from({ length: 16 }, (_, i) => String(i + 6).padStart(2, "0"))
     );
-    agendamentosDoDia.forEach((item) => {
+    const fonte = filtrosAtivos ? agendamentosVisiveis : agendamentosDoDia;
+    fonte.forEach((item) => {
       const h = String(item.hora_inicio || "").slice(0, 2);
       if (/^\d{2}$/.test(h) && Number(h) < 24) todas.add(h);
     });
     return [...todas].sort((a, b) => Number(a) - Number(b));
-  }, [agendamentosDoDia]);
+  }, [agendamentosDoDia, agendamentosVisiveis, filtrosAtivos]);
 
   function buscarPaciente(id) {
     return pacientes.find((paciente) => paciente.id === id);
@@ -298,7 +364,28 @@ function Agenda({
         </div>
       </section>
 
+      <PainelAgendaInteligente
+        dia={dataSelecionada}
+        onDiaMudar={setDataSelecionada}
+        agendamentos={agendamentosDoDia}
+        servicos={servicos}
+        profissionais={usuarios}
+        busca={buscaPaciente}
+        onBuscaMudar={setBuscaPaciente}
+        status={filtroStatus}
+        onStatusMudar={setFiltroStatus}
+        modalidade={filtroModalidade}
+        onModalidadeMudar={setFiltroModalidade}
+        quantidadeExibida={agendamentosVisiveis.length}
+        onAtualizar={() => {
+          carregarDados();
+          if (onAbrirCobrancas) atualizarResumoFinanceiro(dataSelecionada);
+        }}
+        carregando={carregando}
+      />
+
       {erro && <div className="agenda-error">{erro}</div>}
+      {onAbrirCobrancas && erroFinanceiro && <p role="status">{erroFinanceiro}</p>}
 
       <section className="agenda-content">
         {carregando ? (
@@ -307,29 +394,56 @@ function Agenda({
             <strong>Carregando agenda...</strong>
             <p>Aguarde enquanto buscamos os atendimentos.</p>
           </div>
-         ) : (
+        ) : filtrosAtivos && agendamentosVisiveis.length === 0 ? (
+          <div className="agenda-empty" role="status">
+            <strong>Nenhum atendimento nesta seleção.</strong>
+            <p>Não há pacientes com esses filtros na data escolhida.</p>
+            <button
+              type="button"
+              className="agenda-primary-button"
+              onClick={() => {
+                setFiltroStatus("todos");
+                setBuscaPaciente("");
+                setFiltroModalidade("todos");
+              }}
+            >
+              Mostrar todos os atendimentos
+            </button>
+          </div>
+        ) : (
           <div className="agenda-grade">
             {faixasAgenda.map((faixa) => {
-              const itens = agendamentosDoDia.filter(
+              const agendamentosNaFaixa = agendamentosDoDia.filter(
                 (a) => String(a.hora_inicio || "").slice(0, 2) === faixa
               );
-              const ativos = itens.filter(
+              const itens = agendamentosVisiveis.filter(
+                (a) => String(a.hora_inicio || "").slice(0, 2) === faixa
+              );
+              const ativos = agendamentosNaFaixa.filter(
                 (a) => !["cancelado", "faltou"].includes(a.status)
               ).length;
               return (
                 <section className="agenda-faixa" key={faixa}>
                   <div className="agenda-faixa-horario">
                     <strong>{faixa}:00</strong>
-                    <span>{ativos > 0 ? (
-                      ativos + (ativos === 1 ? " atendimento" : " atendimentos")
-                    ) : "Livre"}</span>
+                    <span>{filtrosAtivos
+                      ? (itens.length + (itens.length === 1 ? " resultado" : " resultados"))
+                      : ativos > 0
+                        ? (ativos + (ativos === 1 ? " atendimento" : " atendimentos"))
+                        : "Sem atendimentos ativos"}</span>
                   </div>
                   <div className="agenda-faixa-conteudo">
                     {itens.length === 0 ? (
-                      <button type="button" className="agenda-faixa-livre"
-                        onClick={onNovoAgendamento}>
-                        + Horário livre
-                      </button>
+                      filtrosAtivos ? (
+                        <div className="agenda-faixa-sem-resultado">
+                          Nenhum atendimento corresponde aos filtros neste horário.
+                        </div>
+                      ) : (
+                        <button type="button" className="agenda-faixa-livre"
+                          onClick={onNovoAgendamento}>
+                          + Consultar horário para agendar
+                        </button>
+                      )
                     ) : (
                       <div className="agenda-list">
                         {itens.map((agendamento) => {
@@ -393,6 +507,13 @@ function Agenda({
                       )}
                     </div>
 
+                    {onAbrirCobrancas && resumoFinanceiro?.data === dataSelecionada && (
+                      <AtendimentoFinanceiro
+                        agendamento={agendamento}
+                        dados={resumoFinanceiro?.atendimentos?.[String(agendamento.id)]}
+                        onAbrirConta={(contaId) => onAbrirCobrancas({ ...agendamento, conta_receber_id: contaId })}
+                      />
+                    )}
                     {agendamento.tipo_atendimento === "cortesia" &&
                       (agendamento.motivo_cortesia ||
                         agendamento.campanha_cortesia) && (

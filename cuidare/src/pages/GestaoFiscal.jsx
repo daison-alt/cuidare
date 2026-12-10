@@ -1,3 +1,7 @@
+import ConfiguracaoFiscal from "./ConfiguracaoFiscal";
+import TributacaoServicos from "./TributacaoServicos";
+import InteligenciaFiscal from "./InteligenciaFiscal";
+import ModuloFiscal from "./ModuloFiscal";
 import { useErro } from "../components/avisos";
 import { useCallback, useEffect, useState } from "react";
 import "./GestaoFiscal.css";
@@ -83,6 +87,7 @@ function obterStatusExibicao(registro) {
 }
 
 function GestaoFiscal({ onVoltar }) {
+  const [abaFiscal, setAbaFiscal] = useState("obrigacoes");
   const [registros, setRegistros] = useState([]);
   const [carregando, setCarregando] = useState(true);
   const [erro, setErro] = useErro();
@@ -408,6 +413,24 @@ function GestaoFiscal({ onVoltar }) {
         </div>
       </div>
 
+      <div className="fiscal-tabs" role="tablist" aria-label="Seções de gestão fiscal">
+        {[
+          ["obrigacoes", "Obrigações fiscais"],
+          ["cadastro", "Cadastro e parâmetros"],
+          ["tributacao", "Tributação por serviço"],
+          ["inteligencia", "Inteligência fiscal"],
+          ["modulo", "Módulo fiscal"],
+        ].map(([id, titulo]) => (
+          <button key={id} type="button" role="tab" aria-selected={abaFiscal === id}
+            className={abaFiscal === id ? "fiscal-tab ativa" : "fiscal-tab"}
+            onClick={() => setAbaFiscal(id)}>{titulo}</button>
+        ))}
+      </div>
+      {abaFiscal === "cadastro" && <ConfiguracaoFiscal modo="fiscal" onVoltar={() => setAbaFiscal("obrigacoes")} />}
+      {abaFiscal === "tributacao" && <TributacaoServicos />}
+      {abaFiscal === "inteligencia" && <InteligenciaFiscal />}
+      {abaFiscal === "modulo" && <ModuloFiscal />}
+      <div style={{ display: abaFiscal === "obrigacoes" ? "block" : "none" }}>
       {erro && (
         <div className="fiscal-alert">
           {erro}
@@ -733,6 +756,7 @@ function GestaoFiscal({ onVoltar }) {
             </div>
           )}
         </section>
+      </div>
       </div>
     </section>
   );

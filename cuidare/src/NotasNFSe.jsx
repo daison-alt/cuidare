@@ -1,3 +1,4 @@
+import NfsePreparacao from "./NfsePreparacao";
 import { useMensagem, mensagemEhErro } from "./components/avisos";
 import { useCallback, useEffect, useState } from "react";
 import { API_URL } from "./config";
@@ -158,6 +159,7 @@ export default function NotasNFSe({ onVoltar }) {
           overflow: "hidden",
         }}
       >
+        <NfsePreparacao />
         {carregando ? (
           <div style={{ padding: "30px", textAlign: "center" }}>
             Carregando notas...

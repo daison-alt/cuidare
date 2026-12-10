@@ -857,6 +857,7 @@ function App() {
         onLogout={handleLogout}
       >
       <ConfiguracaoFiscal
+        modo="sistema"
         configuracaoId={configuracaoFiscalSelecionada}
         onVoltar={() => setCurrentPage("dashboard")}
       />

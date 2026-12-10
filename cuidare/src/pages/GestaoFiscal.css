@@ -287,3 +287,9 @@
     gap: 7px;
   }
 }
+
+/* CUIDARE_FISCAL_TABS_V1 */
+.fiscal-tabs { display:flex; flex-wrap:wrap; gap:8px; margin:0 0 18px; }
+.fiscal-tab { border:1px solid #dce5df; background:#fff; color:#0e4334; border-radius:9px; padding:11px 14px; font-weight:650; cursor:pointer; }
+.fiscal-tab.ativa { background:#0e4334; color:#fff; border-color:#0e4334; }
+.gestao-fiscal-page .config-fiscal-page { padding:0; max-width:none; }

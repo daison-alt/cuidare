@@ -769,3 +769,88 @@
   font-size: 12px;
   line-height: 1.5;
 }
+
+
+/* Histórico de evoluções: leitura recolhível, sem alterar o registro clínico. */
+.evolucoes-list {
+  gap: 10px;
+  min-width: 0;
+  margin-top: 14px;
+}
+
+.evolucao-item,
+.evolucao-item:last-child {
+  min-width: 0;
+  max-width: 100%;
+  padding: 0;
+  border: 1px solid #e0e5df;
+  border-radius: 10px;
+  background: #fff;
+}
+
+.evolucao-cabecalho {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 8px 12px;
+  padding: 14px;
+  cursor: pointer;
+  list-style: none;
+}
+.evolucao-cabecalho::-webkit-details-marker { display: none; }
+.evolucao-cabecalho:focus-visible {
+  outline: 2px solid #0e4334;
+  outline-offset: -3px;
+  border-radius: 10px;
+}
+.evolucao-identificacao {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  gap: 4px;
+  color: #0e4334;
+  font-size: 13px;
+}
+.evolucao-identificacao .evolucao-data {
+  margin: 0;
+  color: #646b65;
+  font-size: 11px;
+}
+.evolucao-acao {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  color: #0e4334;
+  font-size: 12px;
+  font-weight: 600;
+}
+.evolucao-fechar, .evolucao-item[open] .evolucao-abrir,
+.evolucao-item[open] .evolucao-previa { display: none; }
+.evolucao-item[open] .evolucao-fechar { display: inline; }
+.evolucao-item[open] .evolucao-seta { transform: rotate(180deg); }
+.evolucao-previa {
+  grid-column: 1 / -1;
+  min-width: 0;
+  color: #626862;
+  font-size: 12px;
+  line-height: 1.5;
+  overflow-wrap: anywhere;
+}
+.evolucao-conteudo {
+  margin: 0 14px 14px;
+  padding: 14px;
+  border: 1px solid #e8ebe6;
+  border-radius: 8px;
+  background: #f7f9f6;
+  min-width: 0;
+}
+.evolucao-conteudo p {
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  word-break: break-word;
+  line-height: 1.7;
+}
+@media (max-width: 480px) {
+  .evolucao-cabecalho { grid-template-columns: minmax(0, 1fr); }
+  .evolucao-acao { justify-self: start; }
+}

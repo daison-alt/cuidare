@@ -709,22 +709,33 @@ function Prontuario({
                       Nenhuma evolução registrada ainda.
                     </div>
                   ) : (
-                    evolucoes.map((evolucao) => (
-                      <article
-                        className="evolucao-item"
-                        key={evolucao.id}
-                      >
-                        <div className="evolucao-data">
-                          {formatarDataHora(
-                            evolucao.criado_em
-                          )}
-                        </div>
+                    evolucoes.map((evolucao) => {
+                      const texto = String(evolucao.evolucao || "");
+                      const resumo = texto.replace(/\s+/g, " ").trim();
+                      const previa = resumo.length > 160 ? resumo.slice(0, 160) + "…" : resumo;
 
-                        <p>
-                          {evolucao.evolucao}
-                        </p>
-                      </article>
-                    ))
+                      return (
+                        <details className="evolucao-item" key={evolucao.id}>
+                          <summary className="evolucao-cabecalho">
+                            <div className="evolucao-identificacao">
+                              <strong>Registro de evolução</strong>
+                              <span className="evolucao-data">
+                                {formatarDataHora(evolucao.criado_em)}
+                              </span>
+                            </div>
+                            <span className="evolucao-acao">
+                              <span className="evolucao-abrir">Ver evolução</span>
+                              <span className="evolucao-fechar">Recolher</span>
+                              <span className="evolucao-seta" aria-hidden="true">⌄</span>
+                            </span>
+                            <span className="evolucao-previa">{previa || "Sem texto registrado."}</span>
+                          </summary>
+                          <div className="evolucao-conteudo">
+                            <p>{texto || "Sem texto registrado."}</p>
+                          </div>
+                        </details>
+                      );
+                    })
                   )}
 
                 </div>

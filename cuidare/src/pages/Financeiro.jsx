@@ -75,6 +75,11 @@ function dataLocalFinanceiro() {
   return [ano, mes, dia].join("-");
 }
 
+function saldoEmAberto(conta) {
+  if (!conta || conta.ativo === false || ["cancelado", "pago"].includes(conta.status)) return 0;
+  return Math.max(0, Math.round((Number(conta.valor || 0) - Number(conta.valor_pago || 0)) * 100) / 100);
+}
+
 function Financeiro({ onVoltar, onAbrirCaixa , atalhoDashboard }) { // CUIDARE_INTEGRIDADE_FINANCEIRA_V1
   const [aba, setAba] = useState(() => atalhoDashboard?.aba || "visao-geral");
   // CUIDARE_ATALHOS_DASHBOARD_V1
@@ -952,7 +957,7 @@ function Financeiro({ onVoltar, onAbrirCaixa , atalhoDashboard }) { // CUIDARE_I
 
       const passouStatus =
         filtroStatus === "todos" ||
-        status === filtroStatus;
+        (filtroStatus === "em_aberto" ? saldoEmAberto(conta) > 0 : status === filtroStatus);
 
       const passouCategoria =
         !filtroCategoria ||
@@ -1246,8 +1251,53 @@ function Financeiro({ onVoltar, onAbrirCaixa , atalhoDashboard }) { // CUIDARE_I
   }
 
   function renderVisaoGeral() {
+    const pendencias = [
+      ...contasReceber.filter((c) => saldoEmAberto(c) > 0).map((conta) => ({ conta, tipo: "receber" })),
+      ...contasPagar.filter((c) => saldoEmAberto(c) > 0).map((conta) => ({ conta, tipo: "pagar" })),
+    ].sort((a, b) => (a.conta.vencimento || "9999").localeCompare(b.conta.vencimento || "9999"));
+
+    function abrirPendencias(tipo, contaId = null) {
+      trocarAba(tipo);
+      setFiltroStatus("em_aberto");
+      if (tipo === "receber") setVisaoCobrancas("todas");
+      setContaEmFoco(contaId);
+    }
+
     return (
       <>
+        {atalhoDashboard?.pendencias && (
+          <section className="financeiro-overview-section financeiro-pendencias-dashboard">
+            <div className="financeiro-section-title">
+              <div>
+                <span>CONSULTA DO DASHBOARD</span>
+                <h2>Contas em aberto</h2>
+              </div>
+            </div>
+            <div className="financeiro-pendencias-atalhos">
+              <button type="button" className="financeiro-secondary-button" onClick={() => abrirPendencias("receber")}>
+                Cobranças em aberto
+              </button>
+              <button type="button" className="financeiro-secondary-button" onClick={() => abrirPendencias("pagar")}>
+                Despesas em aberto
+              </button>
+            </div>
+            {carregando ? <p>Carregando pendências...</p> : pendencias.length === 0 ? (
+              <p>Nenhuma conta em aberto.</p>
+            ) : (
+              <div className="financeiro-pendencias-lista">
+                {pendencias.map(({ conta, tipo }) => (
+                  <button type="button" className="financeiro-pendencia-item" key={tipo + "-" + conta.id}
+                    onClick={() => abrirPendencias(tipo, conta.id)}>
+                    <span>{tipo === "receber" ? "Receber" : "Pagar"} · {calcularStatus(conta) === "vencido" ? "Vencida" : "Pendente"}</span>
+                    <strong>{conta.descricao || "Lançamento #" + conta.id}</strong>
+                    <small>{formatarData(conta.vencimento)}</small>
+                    <b>{formatarMoeda(saldoEmAberto(conta))}</b>
+                  </button>
+                ))}
+              </div>
+            )}
+          </section>
+        )}
         <section className="financeiro-overview-grid">
 
           <div className="financeiro-overview-card">
@@ -1731,6 +1781,7 @@ function Financeiro({ onVoltar, onAbrirCaixa , atalhoDashboard }) { // CUIDARE_I
                 Todos
               </option>
 
+              <option value="em_aberto">Em aberto (inclui vencidas)</option>
               <option value="pendente">
                 Pendentes
               </option>

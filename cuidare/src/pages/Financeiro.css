@@ -1448,3 +1448,30 @@
 }
 .financeiro-lote-acesso button:hover { background: #135d48; }
 .financeiro-lote-acesso small { color: #607369; font-size: 12px; }
+
+
+/* Consulta de pendências a partir do dashboard */
+.financeiro-pendencias-atalhos { display: flex; gap: 8px; flex-wrap: wrap; margin: 12px 0; }
+.financeiro-pendencias-lista { display: grid; gap: 8px; }
+.financeiro-pendencia-item {
+  display: grid;
+  grid-template-columns: minmax(110px, .8fr) minmax(0, 2fr) auto auto;
+  align-items: center;
+  gap: 12px;
+  text-align: left;
+  font: inherit;
+  padding: 12px;
+  border: 1px solid #d9e1dc;
+  border-radius: 8px;
+  background: transparent;
+  color: inherit;
+  cursor: pointer;
+}
+.financeiro-pendencia-item:hover { border-color: #c29b47; }
+.financeiro-pendencia-item:focus-visible { outline: 2px solid #c29b47; outline-offset: 2px; }
+.financeiro-pendencia-item strong { min-width: 0; overflow-wrap: anywhere; }
+.financeiro-pendencia-item b { white-space: nowrap; text-align: right; }
+@media (max-width: 650px) {
+  .financeiro-pendencia-item { grid-template-columns: minmax(0,1fr) auto; }
+  .financeiro-pendencia-item strong { grid-column: 1 / -1; grid-row: 2; }
+}

@@ -1164,8 +1164,8 @@ function App() {
           )}
 
           <div className="stats-grid">
-            <div className="stat-card">
-              <span>Pacientes</span>
+            <button type="button" className="stat-card stat-card-atalho" onClick={() => setCurrentPage("pacientes")} aria-label="Abrir pacientes">
+              <span>Pacientes <span className="stat-card-seta" aria-hidden="true">→</span></span>
 
               <strong>
                 {dashboardDados.carregando
@@ -1178,10 +1178,10 @@ function App() {
                   ? "Paciente ativo cadastrado"
                   : "Pacientes ativos cadastrados"}
               </small>
-            </div>
+            </button>
 
-            <div className="stat-card">
-              <span>Atendimentos hoje</span>
+            <button type="button" className="stat-card stat-card-atalho" onClick={() => setCurrentPage("agenda")} aria-label="Abrir agenda de hoje">
+              <span>Atendimentos hoje <span className="stat-card-seta" aria-hidden="true">→</span></span>
 
               <strong>
                 {dashboardDados.carregando
@@ -1192,11 +1192,14 @@ function App() {
               <small>
                 Atendimentos programados para hoje
               </small>
-            </div>
+            </button>
 
             {podeVerFinanceiroDashboard && (
-              <div className="stat-card">
-                <span>Contas pendentes</span>
+              <button type="button" className="stat-card stat-card-atalho" onClick={() => {
+                setAtalhoFinanceiro({ aba: "visao-geral", pendencias: true });
+                setCurrentPage("financeiro");
+              }} aria-label="Consultar contas a receber e a pagar em aberto">
+                <span>Contas pendentes <span className="stat-card-seta" aria-hidden="true">→</span></span>
                 <strong>
                   {financeiroDashboard.carregando
                     ? "..."
@@ -1207,7 +1210,7 @@ function App() {
                     ? "Consulta indisponível"
                     : "Cobranças e despesas em aberto"}
                 </small>
-              </div>
+              </button>
             )}
           </div>
 

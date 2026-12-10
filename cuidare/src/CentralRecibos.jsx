@@ -261,21 +261,46 @@ export default function CentralRecibos({ onVoltar, onAbrirNotas }) {
                     </td>
 
                     <td style={{ padding: "14px" }}>
-                      <button
-                        onClick={() => abrirPdf(recibo)}
-                        style={{
-                          padding: "8px 14px",
-                          border: "none",
-                          borderRadius: "7px",
-                          background: "#1976d2",
-                          color: "#fff",
-                          cursor: "pointer",
-                          fontWeight: 600,
-                        }}
-                      >
-                        Ver / Imprimir PDF
-                      </button>
-                      {onAbrirNotas && <button onClick={() => prepararNota(recibo)}>Preparar NFS-e</button>}
+                      <div style={{ display: "flex", flexDirection: "column", gap: "8px", minWidth: "156px" }}>
+                        <button
+                          type="button"
+                          onClick={() => abrirPdf(recibo)}
+                          style={{
+                            padding: "10px 12px",
+                            minHeight: "38px",
+                            border: "1px solid #1976d2",
+                            borderRadius: "8px",
+                            background: "#1976d2",
+                            color: "#fff",
+                            cursor: "pointer",
+                            fontSize: "12px",
+                            fontWeight: 600,
+                            whiteSpace: "nowrap",
+                          }}
+                        >
+                          Ver / Imprimir PDF
+                        </button>
+                        {onAbrirNotas && (
+                          <button
+                            type="button"
+                            onClick={() => prepararNota(recibo)}
+                            style={{
+                              padding: "10px 12px",
+                              minHeight: "38px",
+                              border: "1px solid #0E4334",
+                              borderRadius: "8px",
+                              background: "#0E4334",
+                              color: "#fff",
+                              cursor: "pointer",
+                              fontSize: "12px",
+                              fontWeight: 600,
+                              whiteSpace: "nowrap",
+                            }}
+                          >
+                            Preparar NFS-e
+                          </button>
+                        )}
+                      </div>
                     </td>
                   </tr>
                 ))}

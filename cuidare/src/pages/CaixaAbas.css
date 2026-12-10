@@ -48,3 +48,77 @@
     grid-template-columns: repeat(2, minmax(0,1fr));
   }
 }
+
+
+/* Conferência de movimentações do caixa administrativo */
+.caixa-filtros-movimentos {
+  display: grid;
+  gap: 14px;
+  padding: 16px;
+  margin: 16px 0;
+  min-width: 0;
+  border: 1px solid #dfe6df;
+  border-radius: 12px;
+  background: #f7f9f6;
+}
+.caixa-filtros-topo, .caixa-filtros-atalhos {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.caixa-filtros-topo { justify-content: space-between; color: #0e4334; }
+.caixa-filtros-atalhos button {
+  border: 1px solid #d3ddd3;
+  border-radius: 8px;
+  background: #fff;
+  color: #0e4334;
+  padding: 8px 12px;
+  font: inherit;
+  font-size: 12px;
+  cursor: pointer;
+}
+.caixa-filtros-campos, .caixa-filtros-totais {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 145px), 1fr));
+  gap: 10px;
+}
+.caixa-filtros-campos label {
+  display: grid;
+  min-width: 0;
+  gap: 5px;
+  font-size: 12px;
+  font-weight: 600;
+  color: #46534a;
+}
+.caixa-filtros-campos input, .caixa-filtros-campos select {
+  box-sizing: border-box;
+  width: 100%;
+  min-width: 0;
+  min-height: 38px;
+  border: 1px solid #d3ddd3;
+  border-radius: 8px;
+  background: #fff;
+  color: #263a30;
+  padding: 8px;
+  font: inherit;
+  font-weight: 400;
+}
+.caixa-filtros-campos input:focus-visible, .caixa-filtros-campos select:focus-visible,
+.caixa-filtros-atalhos button:focus-visible {
+  outline: 2px solid #0e4334;
+  outline-offset: 2px;
+}
+.caixa-filtro-total {
+  min-width: 0;
+  display: grid;
+  gap: 5px;
+  border: 1px solid #e0e6df;
+  background: #fff;
+  border-radius: 8px;
+  padding: 12px;
+}
+.caixa-filtro-total span { font-size: 11px; color: #59655b; }
+.caixa-filtro-total strong { font-size: 16px; overflow-wrap: anywhere; }
+.caixa-filtros-contagem, .caixa-filtro-nota { font-size: 12px; color: #59655b; }
+.caixa-filtro-alerta { font-size: 12px; color: #a32626; margin: 0; }

@@ -38,10 +38,43 @@ function formatarData(data) {
   });
 }
 
+const FILTROS_CAIXA_INICIAIS = { inicio: "", fim: "", tipo: "", forma: "" };
+
+function diaMovimento(valor) {
+  if (!valor) return "";
+  const data = new Date(valor);
+  if (Number.isNaN(data.getTime())) return "";
+  return [data.getFullYear(), String(data.getMonth() + 1).padStart(2, "0"), String(data.getDate()).padStart(2, "0")].join("-");
+}
+
+function filtrarMovimentos(registros, filtros) {
+  if (filtros.inicio && filtros.fim && filtros.inicio > filtros.fim) return [];
+  return registros.filter((item) => {
+    if (filtros.tipo && item.tipo !== filtros.tipo) return false;
+    if (filtros.forma && item.forma_pagamento !== filtros.forma) return false;
+    if (filtros.inicio || filtros.fim) {
+      const dia = diaMovimento(item.data_movimentacao || item.criado_em);
+      if (!dia || (filtros.inicio && dia < filtros.inicio) || (filtros.fim && dia > filtros.fim)) return false;
+    }
+    return true;
+  });
+}
+
+function somarMovimentos(registros) {
+  const valores = { entrada: 0, saida: 0, sangria: 0, suprimento: 0 };
+  for (const item of registros) {
+    if (!Object.prototype.hasOwnProperty.call(valores, item.tipo)) continue;
+    const centavos = Math.round(Number(item.valor || 0) * 100);
+    if (Number.isFinite(centavos)) valores[item.tipo] += centavos;
+  }
+  return { entrada: valores.entrada / 100, saida: valores.saida / 100, sangria: valores.sangria / 100, suprimento: valores.suprimento / 100, liquido: (valores.entrada + valores.suprimento - valores.saida - valores.sangria) / 100 };
+}
+
 function CaixaAdministrador({ onVoltar }) {
   const [caixa, setCaixa] = useState(null);
   const [, setSaldo] = useState(null);
   const [movimentacoes, setMovimentacoes] = useState([]);
+  const [filtrosMovimentacoes, setFiltrosMovimentacoes] = useState(FILTROS_CAIXA_INICIAIS);
   const [historicoCaixas, setHistoricoCaixas] = useState([]);
   const [mostrarHistorico, setMostrarHistorico] = useState(false);
   const [painelCaixa, setPainelCaixa] = useState("resumo");
@@ -398,6 +431,21 @@ function CaixaAdministrador({ onVoltar }) {
       console.error(error);
       setErro(error.message || "Erro ao fechar o caixa.");
     }
+  }
+
+  const movimentacoesFiltradas = useMemo(
+    () => filtrarMovimentos(movimentacoes, filtrosMovimentacoes),
+    [movimentacoes, filtrosMovimentacoes]
+  );
+  const totaisFiltrados = useMemo(
+    () => somarMovimentos(movimentacoesFiltradas),
+    [movimentacoesFiltradas]
+  );
+  const periodoInvalido = filtrosMovimentacoes.inicio && filtrosMovimentacoes.fim &&
+    filtrosMovimentacoes.inicio > filtrosMovimentacoes.fim;
+  const filtrosAtivos = Object.values(filtrosMovimentacoes).some(Boolean);
+  function atualizarFiltroMovimentacao(campo, valor) {
+    setFiltrosMovimentacoes((atual) => ({ ...atual, [campo]: valor }));
   }
 
   const totais = useMemo(() => {
@@ -1015,10 +1063,72 @@ function CaixaAdministrador({ onVoltar }) {
               </form>
             )}
 
+            <div className="caixa-filtros-movimentos">
+              <div className="caixa-filtros-topo">
+                <strong>Filtrar movimentações</strong>
+                <div className="caixa-filtros-atalhos">
+                  <button type="button" onClick={() => {
+                    const hoje = diaMovimento(new Date());
+                    setFiltrosMovimentacoes((atual) => ({ ...atual, inicio: hoje, fim: hoje }));
+                  }}>Hoje</button>
+                  <button type="button" onClick={() => setFiltrosMovimentacoes(FILTROS_CAIXA_INICIAIS)}>
+                    Limpar filtros
+                  </button>
+                </div>
+              </div>
+              <div className="caixa-filtros-campos">
+                <label>Data inicial
+                  <input type="date" value={filtrosMovimentacoes.inicio}
+                    onChange={(e) => atualizarFiltroMovimentacao("inicio", e.target.value)} />
+                </label>
+                <label>Data final
+                  <input type="date" value={filtrosMovimentacoes.fim}
+                    onChange={(e) => atualizarFiltroMovimentacao("fim", e.target.value)} />
+                </label>
+                <label>Tipo de movimentação
+                  <select value={filtrosMovimentacoes.tipo}
+                    onChange={(e) => atualizarFiltroMovimentacao("tipo", e.target.value)}>
+                    <option value="">Todos os tipos</option>
+                    {Object.entries(TIPOS).map(([valor, nome]) => (
+                      <option key={valor} value={valor}>{nome}</option>
+                    ))}
+                  </select>
+                </label>
+                <label>Forma de pagamento
+                  <select value={filtrosMovimentacoes.forma}
+                    onChange={(e) => atualizarFiltroMovimentacao("forma", e.target.value)}>
+                    <option value="">Todas as formas</option>
+                    {Object.entries(FORMAS_PAGAMENTO).map(([valor, nome]) => (
+                      <option key={valor} value={valor}>{nome}</option>
+                    ))}
+                  </select>
+                </label>
+              </div>
+              {periodoInvalido && <p role="alert" className="caixa-filtro-alerta">A data inicial deve ser anterior ou igual à data final.</p>}
+              <div className="caixa-filtros-contagem" aria-live="polite">
+                {movimentacoesFiltradas.length} de {movimentacoes.length} movimentações deste caixa
+              </div>
+              <div className="caixa-filtros-totais">
+                {[
+                  ["Entradas", totaisFiltrados.entrada, "positivo"],
+                  ["Saídas", totaisFiltrados.saida, "negativo"],
+                  ["Sangrias", totaisFiltrados.sangria, "negativo"],
+                  ["Suprimentos", totaisFiltrados.suprimento, "positivo"],
+                  ["Líquido filtrado", totaisFiltrados.liquido, totaisFiltrados.liquido < 0 ? "negativo" : "positivo"],
+                ].map(([rotulo, valor, classe]) => (
+                  <div key={rotulo} className="caixa-filtro-total">
+                    <span>{rotulo}</span>
+                    <strong className={`caixa-valor-${classe}`}>{formatarMoeda(valor)}</strong>
+                  </div>
+                ))}
+              </div>
+              <small className="caixa-filtro-nota">Totais dos registros exibidos, sem saldo inicial. Saídas não incluem sangrias; entradas não incluem suprimentos. Os filtros não alteram o fechamento do caixa.</small>
+            </div>
+
             <div className="caixa-tabela-wrapper">
-              {movimentacoes.length === 0 ? (
+              {movimentacoesFiltradas.length === 0 ? (
                 <div className="caixa-empty">
-                  Nenhuma movimentação registrada neste caixa.
+                  {filtrosAtivos ? "Nenhuma movimentação encontrada com estes filtros." : "Nenhuma movimentação registrada neste caixa."}
                 </div>
               ) : (
                 <table className="caixa-tabela">
@@ -1033,7 +1143,7 @@ function CaixaAdministrador({ onVoltar }) {
                   </thead>
 
                   <tbody>
-                    {movimentacoes.map((item) => (
+                    {movimentacoesFiltradas.map((item) => (
                       <tr key={item.id}>
                         <td>
                           {formatarData(

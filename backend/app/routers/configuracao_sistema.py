@@ -1,3 +1,4 @@
+from app.database import DATA_DIR
 from pathlib import Path
 from uuid import uuid4
 
@@ -15,7 +16,7 @@ router = APIRouter(
 
 
 BASE_DIR = Path(__file__).resolve().parents[2]
-UPLOAD_DIR = BASE_DIR / "uploads"
+UPLOAD_DIR = DATA_DIR / "uploads"
 UPLOAD_DIR.mkdir(parents=True, exist_ok=True)
 
 EXTENSOES_PERMITIDAS = {

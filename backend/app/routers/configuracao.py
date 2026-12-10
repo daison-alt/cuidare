@@ -1,3 +1,4 @@
+from app.database import DATA_DIR
 from fastapi import APIRouter, Depends, HTTPException, UploadFile, File, Form
 from sqlalchemy.orm import Session
 import os
@@ -8,7 +9,7 @@ from app.schemas.configuracao import ConfiguracaoCreateUpdate, ConfiguracaoRespo
 
 router = APIRouter(prefix="/configuracao", tags=["Configuração da Clínica"])
 
-UPLOAD_DIR = "uploads_config"
+UPLOAD_DIR = os.path.join(str(DATA_DIR), "uploads_config")
 os.makedirs(UPLOAD_DIR, exist_ok=True)
 
 @router.get("", response_model=ConfiguracaoResponse)

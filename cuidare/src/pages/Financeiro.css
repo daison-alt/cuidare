@@ -47,6 +47,7 @@
 .financeiro-refresh-button,
 .financeiro-limpar-filtros,
 .financeiro-acao-editar,
+.financeiro-acao-pagamento,
 .financeiro-acao-excluir {
   border: 0;
   border-radius: 10px;
@@ -1474,4 +1475,20 @@
 @media (max-width: 650px) {
   .financeiro-pendencia-item { grid-template-columns: minmax(0,1fr) auto; }
   .financeiro-pendencia-item strong { grid-column: 1 / -1; grid-row: 2; }
+}
+
+
+/* Ação de recebimento/pagamento alinhada aos demais botões da tabela. */
+.financeiro-acao-pagamento {
+  padding: 7px 10px;
+  background: #0e4334;
+  color: #fff;
+  white-space: nowrap;
+}
+.financeiro-acao-pagamento:hover {
+  background: #165b47;
+}
+.financeiro-acao-pagamento:focus-visible {
+  outline: 2px solid #c29b47;
+  outline-offset: 2px;
 }

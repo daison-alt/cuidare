@@ -1,11 +1,12 @@
-export const API_URL =
-  window.location.hostname === "localhost"
-    ? "http://localhost:8000"
-    : `https://${window.location.hostname.replace(
-        /-5173\.app\.github\.dev$/,
-        "-8000.app.github.dev"
-      )}`;
-
+// Em domínio próprio, proxy HTTPS deve remover prefixo /api ao encaminhar à API.
+const host = window.location.hostname;
+const codespaces = /-5173\.app\.github\.dev$/.test(host);
+const padrao = host === "localhost" || host === "127.0.0.1"
+  ? "http://" + host + ":8000"
+  : codespaces
+    ? "https://" + host.replace(/-5173\.app\.github\.dev$/, "-8000.app.github.dev")
+    : window.location.origin + "/api";
+export const API_URL = new URL(import.meta.env.VITE_API_URL || padrao, window.location.origin).href.replace(/\/$/, "");
 
 // O token é anexado automaticamente às chamadas da API.
 // Isso mantém as páginas existentes protegidas sem precisar duplicar
@@ -19,7 +20,14 @@ if (!window.__cuidareFetchProtegido) {
         ? input
         : input?.url || "";
 
-    const isApiRequest = url.startsWith(API_URL);
+    let isApiRequest = false;
+    try {
+      const destino = new URL(url, window.location.origin);
+      const api = new URL(API_URL);
+      const caminho = api.pathname.replace(/\/$/, "");
+      isApiRequest = destino.origin === api.origin &&
+        (destino.pathname === caminho || destino.pathname.startsWith(caminho + "/"));
+    } catch { /* URL inválida: não anexar credenciais */ }
     const token = localStorage.getItem("cuidare_token");
 
     if (!isApiRequest || !token) {

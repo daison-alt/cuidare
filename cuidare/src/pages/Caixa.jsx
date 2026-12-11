@@ -1,10 +1,11 @@
 import { useErro } from "../components/avisos";
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import CaixaRecepcao from "./CaixaRecepcao";
 import "./Caixa.css";
 import "./CaixaVisual.css";
 import "./CaixaAbas.css";
 import { API_URL } from "../config";
+import { dataHoraBrasilia, diaBrasilia } from "../dataHora";
 
 
 const TIPOS = {
@@ -30,21 +31,13 @@ function formatarMoeda(valor) {
 }
 
 function formatarData(data) {
-  if (!data) return "-";
-
-  return new Date(data).toLocaleString("pt-BR", {
-    dateStyle: "short",
-    timeStyle: "short",
-  });
+  return dataHoraBrasilia(data);
 }
 
 const FILTROS_CAIXA_INICIAIS = { inicio: "", fim: "", tipo: "", forma: "" };
 
 function diaMovimento(valor) {
-  if (!valor) return "";
-  const data = new Date(valor);
-  if (Number.isNaN(data.getTime())) return "";
-  return [data.getFullYear(), String(data.getMonth() + 1).padStart(2, "0"), String(data.getDate()).padStart(2, "0")].join("-");
+  return diaBrasilia(valor);
 }
 
 function filtrarMovimentos(registros, filtros) {
@@ -70,10 +63,61 @@ function somarMovimentos(registros) {
   return { entrada: valores.entrada / 100, saida: valores.saida / 100, sangria: valores.sangria / 100, suprimento: valores.suprimento / 100, liquido: (valores.entrada + valores.suprimento - valores.saida - valores.sangria) / 100 };
 }
 
+function DetalhesMovimentacao({ item, onFechar }) {
+  const ref = useRef(null);
+  useEffect(() => {
+    const dialog = ref.current;
+    if (dialog && !dialog.open) dialog.showModal();
+    return () => { if (dialog?.open) dialog.close(); };
+  }, []);
+  const obs = item.observacoes || "";
+  const conta = item.categoria === "recebimento"
+    ? obs.match(/Conta a receber\s*#\s*(\d+)/i)
+    : item.categoria === "pagamento" ? obs.match(/Conta a pagar\s*#\s*(\d+)/i) : null;
+  const recibo = item.categoria === "recebimento" ? obs.match(/Recibo\s*#\s*(\d+)/i) : null;
+  const atendimento = (item.descricao || "").match(/Agendamento\s*#\s*(\d+)/i);
+  const matricula = (item.descricao || "").match(/Matrícula\s*#\s*(\d+)/i);
+  const origem = ({ recebimento: "Recebimento de conta", pagamento: "Pagamento de conta" })[item.categoria] ||
+    (item.tipo === "sangria" ? "Sangria" : item.tipo === "suprimento" ? "Suprimento" : "Movimentação registrada no caixa");
+  const campos = [
+    ["Tipo", TIPOS[item.tipo] || item.tipo],
+    ["Forma de pagamento", FORMAS_PAGAMENTO[item.forma_pagamento] || item.forma_pagamento],
+    ["Data e hora (Brasília)", formatarData(item.data_movimentacao || item.criado_em)],
+    ["Origem", origem], ["Categoria", item.categoria],
+    ["Caixa", item.caixa_id != null ? "#" + item.caixa_id : null],
+    ["Paciente", item.paciente_nome], ["Conta vinculada", conta ? conta[0] : null],
+    ["Recibo vinculado", recibo ? recibo[0] : null],
+    ["Agendamento informado", atendimento ? "#" + atendimento[1] : null],
+    ["Matrícula informada", matricula ? "#" + matricula[1] : null],
+  ].filter(([, valor]) => valor != null && valor !== "");
+  return (
+    <dialog ref={ref} className="caixa-detalhe-dialog" aria-labelledby="caixa-detalhe-titulo"
+      onCancel={(e) => { e.preventDefault(); onFechar(); }}>
+      <div className="caixa-detalhe-cabecalho">
+        <div><small>MOVIMENTAÇÃO #{item.id}</small><h2 id="caixa-detalhe-titulo">Detalhes da movimentação</h2></div>
+        <button type="button" className="caixa-secondary-button" onClick={onFechar} autoFocus>Fechar</button>
+      </div>
+      <div className="caixa-detalhe-valor">
+        <small>Valor registrado</small>
+        <strong className={["saida", "sangria"].includes(item.tipo) ? "caixa-valor-negativo" : "caixa-valor-positivo"}>
+          {["saida", "sangria"].includes(item.tipo) ? "−" : "+"}{formatarMoeda(item.valor)}
+        </strong>
+      </div>
+      <dl className="caixa-detalhe-campos">
+        {campos.map(([nome, valor]) => <div key={nome}><dt>{nome}</dt><dd>{valor}</dd></div>)}
+        <div className="caixa-detalhe-largo"><dt>Descrição</dt><dd>{item.descricao || "Não informada"}</dd></div>
+        <div className="caixa-detalhe-largo"><dt>Observações registradas</dt><dd>{obs || "Nenhuma observação registrada."}</dd></div>
+      </dl>
+      <p className="caixa-detalhe-nota">Consulta somente leitura. As referências são as registradas no lançamento; dados não armazenados não são inferidos.</p>
+    </dialog>
+  );
+}
+
 function CaixaAdministrador({ onVoltar }) {
   const [caixa, setCaixa] = useState(null);
   const [, setSaldo] = useState(null);
   const [movimentacoes, setMovimentacoes] = useState([]);
+  const [movimentoSelecionado, setMovimentoSelecionado] = useState(null);
   const [filtrosMovimentacoes, setFiltrosMovimentacoes] = useState(FILTROS_CAIXA_INICIAIS);
   const [historicoCaixas, setHistoricoCaixas] = useState([]);
   const [mostrarHistorico, setMostrarHistorico] = useState(false);
@@ -556,6 +600,7 @@ function CaixaAdministrador({ onVoltar }) {
 
   return (
     <div className="caixa-page">
+      {movimentoSelecionado && <DetalhesMovimentacao item={movimentoSelecionado} onFechar={() => setMovimentoSelecionado(null)} />}
       <header className="caixa-header">
         <div>
           <span className="caixa-kicker">FINANCEIRO</span>
@@ -1144,7 +1189,7 @@ function CaixaAdministrador({ onVoltar }) {
 
                   <tbody>
                     {movimentacoesFiltradas.map((item) => (
-                      <tr key={item.id}>
+                      <tr key={item.id} className="caixa-movimento-clicavel" onClick={() => setMovimentoSelecionado(item)}>
                         <td>
                           {formatarData(
                             item.data_movimentacao ||
@@ -1162,9 +1207,9 @@ function CaixaAdministrador({ onVoltar }) {
                         </td>
 
                         <td>
-                          <strong>
-                            {item.descricao}
-                          </strong>
+                          <button type="button" className="caixa-movimento-link" onClick={(e) => { e.stopPropagation(); setMovimentoSelecionado(item); }}>
+                            {item.descricao} <span aria-hidden="true">↗</span>
+                          </button>
 
                           {item.paciente_nome && (
                             <small className="caixa-identificacao-paciente">
@@ -1545,7 +1590,7 @@ function CaixaAdministrador({ onVoltar }) {
 
                         <td>
                           {item.data_fechamento
-                            ? new Date(item.data_fechamento).toLocaleString("pt-BR")
+                            ? formatarData(item.data_fechamento)
                             : "-"}
                         </td>
 
@@ -1624,9 +1669,7 @@ function CaixaAdministrador({ onVoltar }) {
                     <span>ABERTURA</span>
                     <strong>
                       {detalhesCaixaHistorico.caixa?.data_abertura
-                        ? new Date(
-                            detalhesCaixaHistorico.caixa.data_abertura
-                          ).toLocaleString("pt-BR")
+                        ? formatarData(detalhesCaixaHistorico.caixa.data_abertura)
                         : "-"}
                     </strong>
                   </div>
@@ -1635,9 +1678,7 @@ function CaixaAdministrador({ onVoltar }) {
                     <span>FECHAMENTO</span>
                     <strong>
                       {detalhesCaixaHistorico.caixa?.data_fechamento
-                        ? new Date(
-                            detalhesCaixaHistorico.caixa.data_fechamento
-                          ).toLocaleString("pt-BR")
+                        ? formatarData(detalhesCaixaHistorico.caixa.data_fechamento)
                         : "-"}
                     </strong>
                   </div>
@@ -1825,12 +1866,10 @@ function CaixaAdministrador({ onVoltar }) {
                       <tbody>
                         {detalhesCaixaHistorico.movimentacoes.map(
                           (movimento) => (
-                            <tr key={movimento.id}>
+                            <tr key={movimento.id} className="caixa-movimento-clicavel" onClick={() => setMovimentoSelecionado(movimento)}>
                               <td>
                                 {movimento.data_movimentacao
-                                  ? new Date(
-                                      movimento.data_movimentacao
-                                    ).toLocaleString("pt-BR")
+                                  ? formatarData(movimento.data_movimentacao)
                                   : "-"}
                               </td>
 
@@ -1839,7 +1878,7 @@ function CaixaAdministrador({ onVoltar }) {
                               <td>{movimento.categoria || "-"}</td>
 
                               <td>
-                                <span>{movimento.descricao || "-"}</span>
+                                <button type="button" className="caixa-movimento-link" onClick={(e) => { e.stopPropagation(); setMovimentoSelecionado(movimento); }}>{movimento.descricao || "-"} <span aria-hidden="true">↗</span></button>
                                 {movimento.paciente_nome && (
                                   <small className="caixa-identificacao-paciente">
                                     Paciente: <b>{movimento.paciente_nome}</b>

@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { useErro } from "../components/avisos";
 import { API_URL } from "../config";
+import { dataHoraBrasilia, instanteUTC } from "../dataHora";
 import { Banknote, Clock3, Coins, RefreshCw, X } from "lucide-react";
 import "./CaixaRecepcao.css";
 
@@ -40,11 +41,7 @@ function moeda(valor) {
 }
 
 function dataHora(valor) {
-  if (!valor) return "—";
-  const data = new Date(valor);
-  return Number.isNaN(data.getTime())
-    ? "—"
-    : data.toLocaleString("pt-BR", { dateStyle: "short", timeStyle: "short" });
+  return dataHoraBrasilia(valor);
 }
 
 async function api(caminho, opcoes = {}) {
@@ -185,8 +182,8 @@ function CaixaRecepcao({ onVoltar, onAbrirRecebimentos }) {
 
   const recentes = useMemo(
     () => [...movimentacoes]
-      .sort((a, b) => new Date(b.data_movimentacao || b.criado_em || 0) -
-        new Date(a.data_movimentacao || a.criado_em || 0))
+      .sort((a, b) => instanteUTC(b.data_movimentacao || b.criado_em || 0) -
+        instanteUTC(a.data_movimentacao || a.criado_em || 0))
       .slice(0, 8),
     [movimentacoes]
   );

@@ -58,14 +58,14 @@ function Login({ onLogin }) {
       }
 
       const resposta = await fetch(
-        `${API_URL}/auth/login?email=${encodeURIComponent(
-          email.trim()
-        )}&senha=${encodeURIComponent(senha)}`,
+        `${API_URL}/auth/login`,
         {
           method: "POST",
           headers: {
             Accept: "application/json",
+            "Content-Type": "application/json",
           },
+          body: JSON.stringify({ email: email.trim(), senha }),
         }
       );
 

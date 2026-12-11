@@ -2,6 +2,9 @@ import NfsePreparacao from "./NfsePreparacao";
 import { useMensagem, mensagemEhErro } from "./components/avisos";
 import { useCallback, useEffect, useState } from "react";
 import { API_URL } from "./config";
+import { dataBrasilia } from "./dataHora";
+import "./NotasNFSe.css";
+const PORTAL = "https://www.nfse.gov.br/EmissorNacional/";
 
 function moeda(valor) {
   return Number(valor || 0).toLocaleString("pt-BR", {
@@ -11,11 +14,7 @@ function moeda(valor) {
 }
 
 function dataBR(data) {
-  if (!data) return "-";
-
-  const d = new Date(data);
-
-  return d.toLocaleDateString("pt-BR");
+  return dataBrasilia(data);
 }
 
 function statusStyle(status) {
@@ -119,7 +118,7 @@ export default function NotasNFSe({ onVoltar }) {
               color: "#6c757d",
             }}
           >
-            Confira os dados do recebimento, emita a nota pelo gov.br e volte para registrar o número e a chave.
+            O preparo não é uma nota fiscal. Emita no Portal Nacional e registre aqui o número e a chave da nota emitida.
             {" "}<a href="https://www.nfse.gov.br/EmissorNacional/" target="_blank" rel="noopener noreferrer">Abrir Portal Nacional ↗</a>
           </p>
         </div>
@@ -246,16 +245,17 @@ export default function NotasNFSe({ onVoltar }) {
                           fontWeight: 600,
                         }}
                       >
-                        {nota.status_nfse}
+                        {nota.status_nfse === "Pendente" ? "Aguardando emissão" : nota.status_nfse}
                       </span>
                     </td>
 
-                    <td style={{ padding: "14px" }}>
+                    <td style={{ padding: "14px", minWidth: "200px" }}>
                       {nota.chave_nfse ? (
                         <span style={{ overflowWrap: "anywhere" }}>{nota.chave_nfse}</span>
                       ) : ["Pendente", "Erro", "Simulação antiga"].includes(nota.status_nfse) && (
                         selecionada === nota.id ? (
-                          <form onSubmit={registrar} style={{ display: "grid", gap: 8 }}>
+                          <form onSubmit={registrar} className="nfse-registro-form">
+                            <p>Preencha apenas após emitir a nota no Portal Nacional.</p>
                             <label>Número da NFS-e
                               <input name="numero" inputMode="numeric" pattern="[0-9]{1,20}" required />
                             </label>
@@ -264,13 +264,14 @@ export default function NotasNFSe({ onVoltar }) {
                                 title="Cole os 50 caracteres da chave de acesso." required />
                             </label>
                             {erroRegistro && <span role="alert">{erroRegistro}</span>}
-                            <button disabled={salvando}>{salvando ? "Salvando…" : "Salvar registro"}</button>
-                            <button type="button" disabled={salvando} onClick={() => selecionar(null)}>Voltar</button>
+                            <button className="nfse-acao nfse-acao-principal" disabled={salvando}>{salvando ? "Salvando…" : "Salvar registro"}</button>
+                            <button className="nfse-acao" type="button" disabled={salvando} onClick={() => selecionar(null)}>Voltar</button>
                           </form>
                         ) : (
-                          <button disabled={salvando} onClick={() => { setErroRegistro(""); selecionar(nota.id); }}>
-                            Registrar nota já emitida
-                          </button>
+                          <div className="nfse-acoes">
+                            <a className="nfse-acao nfse-acao-principal" href={PORTAL} target="_blank" rel="noopener noreferrer">Emitir no Portal Nacional ↗</a>
+                            <button className="nfse-acao" type="button" disabled={salvando} onClick={() => { setErroRegistro(""); selecionar(nota.id); }}>Registrar NFS-e emitida</button>
+                          </div>
                         )
                       )}
                     </td>

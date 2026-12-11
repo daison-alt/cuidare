@@ -1,5 +1,6 @@
 from fastapi import APIRouter, Depends, HTTPException, status
 from sqlalchemy.orm import Session
+from pydantic import BaseModel
 
 from app.database import get_db
 from app.models.usuario import Usuario
@@ -13,12 +14,18 @@ router = APIRouter(
 )
 
 
+class CredenciaisLogin(BaseModel):
+    email: str
+    senha: str
+
+
 @router.post("/login")
 def login(
-    email: str,
-    senha: str,
+    dados: CredenciaisLogin,
     db: Session = Depends(get_db),
 ):
+    email = dados.email.strip()
+    senha = dados.senha
     usuario = (
         db.query(Usuario)
         .filter(Usuario.email == email)

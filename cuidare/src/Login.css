@@ -384,3 +384,12 @@ body:has(.login-ref-v2) #root {
 .login-ref-v2 .login-left-lower > p {
   text-align: center;
 }
+
+/* Recuperação de senha: campos e espaçamento no padrão da tela de login. */
+.login-ref-v2 .recuperacao-card h1 {font-size:clamp(26px,4vw,34px);color:#0e4334;margin:0 0 12px;line-height:1.2}
+.recuperacao-card .recuperacao-ajuda {color:#627168;margin:0 0 24px;line-height:1.5;font-size:14px}
+.login-ref-v2 .recuperacao-card label.login-field {display:grid;gap:8px;margin-bottom:20px;font-size:14px;font-weight:600;color:#0e4334}
+.recuperacao-card .login-field input {box-sizing:border-box;width:100%;padding:13px 14px;border:1px solid #d2ddd6;border-radius:10px;background:#fff;color:#24382f;font:inherit;outline:none}
+.recuperacao-card .login-field input:focus {border-color:#0e4334;box-shadow:0 0 0 3px #0e433416}
+.recuperacao-card .recuperacao-status {font-size:14px;line-height:1.5;overflow-wrap:anywhere;color:#0e4334}
+.recuperacao-card a {color:#0e4334;font-weight:600}

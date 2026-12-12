@@ -40,8 +40,9 @@ export default function RecuperacaoSenha({ token }) {
 
   return (
     <main className="login-page login-ref-v2" style={{ display: "grid", gridTemplateColumns: "1fr", placeItems: "center" }}>
-      <section className="login-card">
+      <section className="login-card recuperacao-card">
         <h1>{token ? "Escolha sua nova senha" : "Recuperar senha"}</h1>
+        <p className="recuperacao-ajuda">{token ? "Crie uma senha exclusiva para sua conta." : "Informe o e-mail cadastrado. Abra o link recebido no computador da clínica."}</p>
         {!concluido && <form onSubmit={enviar}>
           {token ? <>
             <label className="login-field">Nova senha (mínimo de 8 caracteres)
@@ -57,7 +58,7 @@ export default function RecuperacaoSenha({ token }) {
             {ocupado ? "Aguarde..." : token ? "Salvar nova senha" : "Enviar link por e-mail"}
           </button>
         </form>}
-        <p role="status">{mensagem}</p>
+        <p className="recuperacao-status" role="status">{mensagem}</p>
         <a href={window.location.pathname}>Voltar ao Cuidare</a>
       </section>
     </main>

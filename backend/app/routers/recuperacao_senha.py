@@ -19,7 +19,7 @@ from app.models.usuario import Usuario
 from app.security.auth import pwd_context
 
 router = APIRouter(prefix="/auth", tags=["Autenticação"])
-logger = logging.getLogger(__name__)
+logger = logging.getLogger("uvicorn.error")
 VALIDADE = 30 * 60
 INTERVALO = 120
 
@@ -53,9 +53,12 @@ def enviar_email(destino, link, host, porta, remetente):
     mensagem["Subject"] = "Cuidare | Redefinir sua senha"
     mensagem.set_content(
         f"Para escolher uma nova senha, abra o link em até 30 minutos:\n\n{link}\n\n"
-        "Se você não fez esse pedido, pode ignorar a mensagem."
+        + ("Se o endereço começar com localhost ou 127.0.0.1, abra-o no navegador do computador da clínica. "
+         "Se não for clicável, copie o endereço completo e cole na barra do navegador.\n\n")
+        + "Se você não fez esse pedido, pode ignorar a mensagem."
     )
     try:
+        logger.info("Cuidare recuperacao: iniciando envio SMTP.")
         contexto = ssl.create_default_context()
         if porta == 465:
             conexao = smtplib.SMTP_SSL(host, porta, timeout=10, context=contexto)
@@ -67,8 +70,11 @@ def enviar_email(destino, link, host, porta, remetente):
             if os.getenv("CUIDARE_SMTP_USER"):
                 smtp.login(os.environ["CUIDARE_SMTP_USER"], os.environ["CUIDARE_SMTP_PASSWORD"])
             smtp.send_message(mensagem)
-    except (OSError, smtplib.SMTPException, KeyError):
-        logger.error("Falha no envio do e-mail de recuperação do Cuidare.")
+            logger.info("Cuidare recuperacao: EMAIL ACEITO PELO SMTP.")
+    except (OSError, smtplib.SMTPException, KeyError) as erro:
+        codigo = getattr(erro, "smtp_code", None)
+        logger.error("Cuidare recuperacao: FALHA SMTP (%s; codigo=%s).", type(erro).__name__,
+                     codigo if isinstance(codigo, int) else "-")
 
 
 @router.post("/recuperar-senha", status_code=202)
@@ -108,6 +114,9 @@ def solicitar(pedido: Pedido, tarefas: BackgroundTasks, db: Session = Depends(ge
     if resultado.rowcount:
         link = f"{origem}/?recuperar-senha#token={token}"
         tarefas.add_task(enviar_email, email, link, host, int(porta), remetente)
+        logger.info("Cuidare recuperacao: pedido registrado; envio agendado.")
+    else:
+        logger.info("Cuidare recuperacao: pedido repetido dentro do intervalo de 120 segundos.")
     return resposta
 
 

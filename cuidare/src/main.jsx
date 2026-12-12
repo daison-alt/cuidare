@@ -12,6 +12,13 @@ if (recuperando && window.location.hash) {
   window.history.replaceState(null, '', window.location.pathname + window.location.search)
 }
 
+// Cada abertura normal do sistema começa na tela de login.
+// A página de recuperação não altera a sessão de outra aba.
+if (!recuperando) {
+  localStorage.removeItem('cuidare_token')
+  localStorage.removeItem('cuidare_usuario')
+}
+
 createRoot(document.getElementById('root')).render(
   <StrictMode>
     {recuperando ? <RecuperacaoSenha token={token} /> : <App />}

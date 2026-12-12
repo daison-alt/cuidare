@@ -242,7 +242,13 @@ function App() {
       return;
     }
 
+    const controller = new AbortController();
+    const tokenAtual = obterToken();
+    const consultaAtiva = () => !controller.signal.aborted &&
+      Boolean(tokenAtual) && obterToken() === tokenAtual;
+
     async function carregarDashboard() {
+      if (!consultaAtiva()) return;
       try {
         setDashboardDados((atual) => ({
           ...atual,
@@ -252,10 +258,11 @@ function App() {
 
         const [pacientesResponse, agendamentosResponse] =
           await Promise.all([
-            fetch(`${API_URL}/pacientes`),
-            fetch(`${API_URL}/agendamentos`),
+            fetch(`${API_URL}/pacientes`, { signal: controller.signal }),
+            fetch(`${API_URL}/agendamentos`, { signal: controller.signal }),
           ]);
 
+        if (!consultaAtiva()) return;
         if (!pacientesResponse.ok || !agendamentosResponse.ok) {
           throw new Error("Não foi possível carregar os dados do Dashboard.");
         }
@@ -265,6 +272,7 @@ function App() {
           agendamentosResponse.json(),
         ]);
 
+        if (!consultaAtiva()) return;
         setDashboardDados({
           pacientes: Array.isArray(pacientesData) ? pacientesData : [],
           agendamentos: Array.isArray(agendamentosData)
@@ -274,10 +282,9 @@ function App() {
           erro: "",
         });
       } catch (error) {
+        if (!consultaAtiva()) return;
         console.error("Erro ao carregar Dashboard:", error);
-        notificarErro(
-          "Não foi possível carregar os dados do Dashboard."
-        );
+        // Erros de carregamento ficam no próprio Dashboard, sem modal sobre o login.
 
         setDashboardDados((atual) => ({
           ...atual,
@@ -289,6 +296,7 @@ function App() {
     }
 
     carregarDashboard();
+    return () => controller.abort();
   }, [usuarioLogado, currentPage]);
 
   // CUIDARE_DASHBOARD_FINANCEIRO_V1

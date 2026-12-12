@@ -1,7 +1,8 @@
 import os
 from datetime import datetime, timedelta, timezone
 
-from jose import JWTError, jwt
+import jwt
+from jwt import PyJWTError
 from passlib.context import CryptContext
 
 from app.database import SessionLocal
@@ -58,6 +59,7 @@ def verificar_token(token: str) -> dict:
             token,
             SECRET_KEY,
             algorithms=[ALGORITHM],
+            options={"require": ["sub", "exp", "iat", "perfil", "vs"]},
         )
 
         usuario_id = int(payload["sub"])
@@ -71,5 +73,5 @@ def verificar_token(token: str) -> dict:
                 raise ValueError("Sessão revogada.")
         return payload
 
-    except (JWTError, KeyError, TypeError, ValueError, OverflowError):
+    except (PyJWTError, KeyError, TypeError, ValueError, OverflowError):
         raise ValueError("Token inválido, expirado ou revogado.") from None

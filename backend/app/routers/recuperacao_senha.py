@@ -78,7 +78,10 @@ def solicitar(pedido: Pedido, tarefas: BackgroundTasks, db: Session = Depends(ge
     host = os.getenv("CUIDARE_SMTP_HOST")
     remetente = os.getenv("CUIDARE_SMTP_FROM")
     porta = os.getenv("CUIDARE_SMTP_PORT", "587")
-    if (endereco.scheme != "https" or not endereco.hostname or endereco.query
+    # HTTP somente para o frontend local; nunca para uma rede externa.
+    local = origem in {"http://localhost:5173", "http://127.0.0.1:5173"}
+    if ((endereco.scheme != "https" and not local) or not endereco.hostname or endereco.query
+            or endereco.username is not None or endereco.password is not None
             or endereco.fragment or not host or not remetente or not porta.isdecimal()
             or not 0 < int(porta) < 65536
             or (os.getenv("CUIDARE_SMTP_USER") and not os.getenv("CUIDARE_SMTP_PASSWORD"))):

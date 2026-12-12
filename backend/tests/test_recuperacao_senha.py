@@ -64,3 +64,16 @@ class RecuperacaoTest(unittest.TestCase):
             fluxo.redefinir(dados, self.db)
         self.assertEqual(self.solicitar(self.usuario.email)[1], [])
         self.assertTrue(fluxo.pwd_context.verify("senha-antiga", self.usuario.senha_hash))
+
+    def test_frontend_local_permitido(self):
+        with patch.dict("os.environ", {"CUIDARE_FRONTEND_URL": "http://localhost:5173"}):
+            _, tarefas = self.solicitar(self.usuario.email)
+        self.assertEqual(len(tarefas), 1)
+        self.assertTrue(tarefas[0].args[1].startswith("http://localhost:5173/?recuperar-senha#token="))
+
+    def test_http_externo_bloqueado(self):
+        for origem in ("http://192.168.1.10:5173", "http://localhost:5173.example.com", "http://localhost:5174", "http://localhost:5173@externo.example.com"):
+            with self.subTest(origem=origem), patch.dict("os.environ", {"CUIDARE_FRONTEND_URL": origem}):
+                with self.assertRaises(HTTPException) as erro:
+                    self.solicitar(self.usuario.email)
+                self.assertEqual(erro.exception.status_code, 503)

@@ -142,7 +142,7 @@ def redefinir(dados: Redefinicao, db: Session = Depends(get_db)):
         raise invalido
     atualizado = db.execute(update(Usuario).where(
         Usuario.id == usuario_id, Usuario.email == email, Usuario.status.is_(True)
-    ).values(senha_hash=nova_hash))
+    ).values(senha_hash=nova_hash, versao_sessao=Usuario.versao_sessao + 1))
     if atualizado.rowcount != 1:
         db.rollback()
         raise invalido

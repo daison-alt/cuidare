@@ -4,6 +4,7 @@ import json
 from fastapi import FastAPI, Request
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse
+from starlette.concurrency import run_in_threadpool
 
 from app.database import Base, engine
 from app.models.configuracao_fiscal import ConfiguracaoFiscal
@@ -78,6 +79,9 @@ with engine.connect() as conn:
     colunas = conn.exec_driver_sql("PRAGMA table_info(tributacao_servico_versoes)")
     if "ctrib_nac" not in {col[1] for col in colunas}:
         conn.exec_driver_sql("ALTER TABLE tributacao_servico_versoes ADD COLUMN ctrib_nac VARCHAR(6)")
+    colunas_usuario = conn.exec_driver_sql("PRAGMA table_info(usuarios)")
+    if "versao_sessao" not in {col[1] for col in colunas_usuario}:
+        conn.exec_driver_sql("ALTER TABLE usuarios ADD COLUMN versao_sessao INTEGER NOT NULL DEFAULT 0")
     conn.commit()
 
 
@@ -90,13 +94,7 @@ app = FastAPI(
 cors_origins_env = os.getenv("CUIDARE_CORS_ORIGINS", "*")
 cors_origins = [origem.strip() for origem in cors_origins_env.split(",") if origem.strip()]
 
-app.add_middleware(
-    CORSMiddleware,
-    allow_origins=cors_origins,
-    allow_credentials=True,
-    allow_methods=["*"],
-    allow_headers=["*"],
-)
+
 
 
 ROTAS_PUBLICAS = {
@@ -218,7 +216,7 @@ async def proteger_api(request: Request, call_next):
         )
 
     try:
-        payload = verificar_token(token)
+        payload = await run_in_threadpool(verificar_token, token)
     except ValueError:
         return JSONResponse(
             status_code=401,
@@ -291,6 +289,15 @@ async def proteger_api(request: Request, call_next):
 
     return await call_next(request)
 
+
+# CORS externo à autenticação: respostas 401/403 também chegam ao navegador.
+app.add_middleware(
+    CORSMiddleware,
+    allow_origins=cors_origins,
+    allow_credentials=True,
+    allow_methods=["*"],
+    allow_headers=["*"],
+)
 
 app.include_router(usuarios_router)
 app.include_router(auth_router)

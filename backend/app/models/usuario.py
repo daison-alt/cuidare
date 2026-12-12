@@ -40,6 +40,8 @@ class Usuario(Base):
         nullable=False,
     )
 
+    versao_sessao = Column(Integer, nullable=False, default=0, server_default="0")
+
     criado_em = Column(
         DateTime,
         default=datetime.utcnow,

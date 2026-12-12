@@ -4,6 +4,9 @@ from datetime import datetime, timedelta, timezone
 from jose import JWTError, jwt
 from passlib.context import CryptContext
 
+from app.database import SessionLocal
+from app.models.usuario import Usuario
+
 
 SECRET_KEY = os.getenv("CUIDARE_SECRET_KEY")
 
@@ -26,6 +29,7 @@ pwd_context = CryptContext(
 def criar_token_acesso(
     usuario_id: int,
     perfil: str,
+    versao_sessao: int = 0,
 ) -> str:
     agora = datetime.now(timezone.utc)
 
@@ -36,6 +40,7 @@ def criar_token_acesso(
     payload = {
         "sub": str(usuario_id),
         "perfil": perfil,
+        "vs": versao_sessao,
         "iat": agora,
         "exp": expiracao,
     }
@@ -55,7 +60,16 @@ def verificar_token(token: str) -> dict:
             algorithms=[ALGORITHM],
         )
 
+        usuario_id = int(payload["sub"])
+        versao = payload.get("vs")
+        if type(versao) is not int:
+            raise ValueError("Sessão antiga ou inválida.")
+        with SessionLocal() as db:
+            usuario = db.get(Usuario, usuario_id)
+            if (not usuario or not usuario.status or usuario.versao_sessao != versao
+                    or usuario.perfil != payload.get("perfil")):
+                raise ValueError("Sessão revogada.")
         return payload
 
-    except JWTError:
-        raise ValueError("Token inválido ou expirado.")
+    except (JWTError, KeyError, TypeError, ValueError, OverflowError):
+        raise ValueError("Token inválido, expirado ou revogado.") from None

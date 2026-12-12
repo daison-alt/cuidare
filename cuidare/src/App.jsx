@@ -115,7 +115,7 @@ function App() {
   const [usuarioLogado, setUsuarioLogado] = useState(() => {
     const usuarioSalvo = localStorage.getItem("cuidare_usuario");
 
-    if (!usuarioSalvo) {
+    if (!usuarioSalvo || !obterToken()) {
       return null;
     }
 
@@ -129,6 +129,34 @@ function App() {
   });
 
   const [currentPage, setCurrentPage] = useState("dashboard");
+  useEffect(() => {
+    if (!usuarioLogado) return;
+    const sair = () => {
+      setUsuarioLogado(null);
+      setCurrentPage("dashboard");
+      setPacienteSelecionado(null);
+      setAgendamentoSelecionado(null);
+      setAtendimentoAgendaProntuario(null);
+    };
+    const verificar = () => {
+      if (!obterToken()) { sair(); return; }
+      fetch(`${API_URL}/auth/sessao`, { cache: "no-store" }).catch(() => {});
+    };
+    const outraAba = (e) => {
+      if ((e.key === "cuidare_token" || e.key === null) && !obterToken()) sair();
+    };
+    window.addEventListener("cuidare:sessao-encerrada", sair);
+    window.addEventListener("focus", verificar);
+    window.addEventListener("storage", outraAba);
+    verificar();
+    const timer = setInterval(verificar, 30000);
+    return () => {
+      clearInterval(timer);
+      window.removeEventListener("cuidare:sessao-encerrada", sair);
+      window.removeEventListener("focus", verificar);
+      window.removeEventListener("storage", outraAba);
+    };
+  }, [usuarioLogado]);
   // CUIDARE_ATALHOS_DASHBOARD_V1
   const [atalhoFinanceiro, setAtalhoFinanceiro] = useState(null);
 

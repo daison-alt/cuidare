@@ -138,11 +138,8 @@ def criar_usuario(
 
     senha = usuario.senha.strip()
 
-    if not senha:
-        raise HTTPException(
-            status_code=status.HTTP_400_BAD_REQUEST,
-            detail="A senha é obrigatória.",
-        )
+    if len(senha) < 8 or len(senha.encode("utf-8")) > 72:
+        raise HTTPException(400, "Use pelo menos 8 caracteres e no máximo 72 bytes.")
 
     senha_hash = pwd_context.hash(senha)
 
@@ -209,6 +206,9 @@ def atualizar_usuario(
             detail="Já existe outro usuário com este e-mail.",
         )
 
+    if (usuario_db.email != email or usuario_db.perfil != perfil
+            or usuario_db.status != usuario.status):
+        usuario_db.versao_sessao = Usuario.versao_sessao + 1
     usuario_db.nome = usuario.nome.strip()
     usuario_db.email = email
     usuario_db.telefone = (
@@ -247,6 +247,8 @@ def alterar_status_usuario(
             detail="Usuário não encontrado.",
         )
 
+    if usuario_db.status != ativo:
+        usuario_db.versao_sessao = Usuario.versao_sessao + 1
     usuario_db.status = ativo
 
     db.commit()
